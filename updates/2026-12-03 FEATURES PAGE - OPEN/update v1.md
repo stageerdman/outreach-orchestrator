@@ -33,17 +33,17 @@ same story, same words, same look.
 - Done when `marketing/features/copy.md` is committed.
 
 ### 2. Build the visuals — designer
-- [ ] One visual per feature, rebuilt in HTML/CSS from `public/index.html`'s
+- [x] One visual per feature, rebuilt in HTML/CSS from `public/index.html`'s
       variables (crisp at 2×, no raster screenshots), exactly per the briefs.
 - [ ] Each read at a glance with no caption: test it on someone who hasn't
       seen the app.
 - Done when every visual renders on its own and matches its brief.
 
 ### 3. Build the page — designer / front end
-- [ ] One self-contained `.html` in `marketing/features/` (inline CSS, system
+- [x] One self-contained `.html` in `marketing/features/` (inline CSS, system
       font, no external requests), alternating text and visual, the hero on
       top and the closing card at the end.
-- [ ] Responsive: 1440 desktop, 1024 laptop, 390 phone (stacks: text, then
+- [x] Responsive: 1440 desktop, 1024 laptop, 390 phone (stacks: text, then
       visual). Reduced motion respected. Contrast ≥ 4.5:1.
 - Done when it opens from disk with no console errors at all three widths.
 
@@ -59,3 +59,12 @@ same story, same words, same look.
   One conversation.* · *Sounds like you. On a good day.* · *Nobody goes
   cold.* · *Say it once. It remembers.* Closing card: *All caught up.* See
   `marketing/features/copy.md`.
+- 2026-12-03: phases 2 and 3 built (Shutter). Four feature visuals and the
+  closing card, rebuilt in HTML/CSS from the app's styles with the
+  prototype's dummy data, exported at 2× as `features_0[1-5]_*_2x.png`, plus
+  the hero poster. `features.html` is self-contained: it opens from disk with
+  no console errors and no external requests at 1440, 1024 and 390, respects
+  reduced motion, and its muted and accent text both reach about 5:1
+  contrast. Re-export with `node export.js [--check]`; see
+  `marketing/features/README.md`. The "test on someone who hasn't seen the
+  app" check in phase 2 is left for Steve's review.

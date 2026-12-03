@@ -52,6 +52,9 @@ const check = process.argv.includes('--check');
     for (const w of [1440, 1024, 390]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
+      page.on('console', (m) => { if (m.type() === 'error') console.log(`  console error @${w}: ${m.text()}`); });
+      page.on('pageerror', (e) => console.log(`  page error @${w}: ${e.message}`));
+      page.on('request', (r) => { if (!r.url().startsWith('file:')) console.log(`  external request @${w}: ${r.url()}`); });
       await page.goto(pageUrl);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);
