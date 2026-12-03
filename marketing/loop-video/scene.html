@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outreach loop video scene</title>
+<!--
+  One deterministic page that draws every frame of the loop video.
+  window.render(tMs) sets the whole picture for time t (0 ≤ t < 28200); nothing
+  animates on its own (no CSS transitions), so render.js can step it frame by frame.
+  The UI below is rebuilt from public/index.html (same variables, classes and
+  sizes); all names and messages are made up (see the storyboard's cast).
+-->
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #fff; --text: #1d1d1b; --muted: #6b6a65; --line: #e6e5e0;
+    --accent: #2f5bd3; --email: #2f5bd3; --wa: #1f7f50; --me: #eef2fd; --sel: #eef2fd; --err: #b3261e;
+    --draft-row: color-mix(in srgb, var(--accent) 9%, transparent);
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+    --fs-sm: 12px; --fs: 14px; --fs-lg: 16px; --radius: 6px; --width: 860px;
+    --rail: 72px; --list-w: 380px; --icon: 20px; --hit: 28px; --badge: 16px;
+    --draft: color-mix(in srgb, var(--muted) 14%, var(--bg)); --ok: var(--wa);
+    --st-1: #1a7a45; --st-2: #0e7480; --st-3: #8a6a00; --st-4: #b8461b; --st-5: #1f6aa5; --st-6: #5a52c4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  body { font: var(--fs)/1.45 -apple-system, system-ui, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+  #frame { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+  /* The app window: 1180 × 780 logical px, scaled into the lower part of the frame */
+  #win { position: absolute; width: 1180px; height: 780px; transform-origin: 0 0; border-radius: 12px; overflow: hidden;
+    background: var(--panel); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 24px 60px rgba(40,40,30,.16), 0 4px 14px rgba(40,40,30,.06); }
+  .titlebar { height: 36px; display: flex; align-items: center; padding: 0 14px; gap: 8px; background: #f1f0ec; border-bottom: 1px solid var(--line); position: relative; }
+  .titlebar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .titlebar i:nth-child(1) { background: #ec6a5e; } .titlebar i:nth-child(2) { background: #f4bf4f; } .titlebar i:nth-child(3) { background: #61c554; }
+  .titlebar b { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .app { height: 744px; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); background: var(--bg); }
+
+  .rail { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) 0; }
+  .rail a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--s2) var(--s1); color: var(--muted); text-decoration: none; font-size: var(--fs-sm); }
+  .rail a.on { color: var(--accent); background: var(--sel); box-shadow: inset 3px 0 var(--accent); }
+  .rail svg { width: var(--icon); height: var(--icon); }
+  .count-badge { position: absolute; top: 3px; right: 12px; min-width: var(--badge); height: var(--badge); padding: 0 4px; border-radius: 99px;
+    background: var(--accent); color: var(--panel); font-size: 11px; line-height: var(--badge); font-weight: 600; text-align: center; }
+
+  .view { position: relative; min-width: 0; min-height: 0; height: 744px; }
+  .view > .pane { position: absolute; inset: 0; }
+  .tsplit { height: 100%; display: grid; grid-template-columns: var(--list-w) minmax(0, 1fr); }
+  .tlist { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); position: relative; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: var(--s3) var(--s4); }
+  .bar { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s2); flex-wrap: wrap; row-gap: var(--s1); }
+  h1 { font-size: var(--fs-lg); margin: 0; flex: 1; }
+  .search { width: 100%; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: #8a8984; }
+  .filters { display: flex; gap: var(--s1); }
+  .filters span { font-size: var(--fs-sm); padding: 2px var(--s3); border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .filters span.on { border-color: var(--accent); color: var(--accent); }
+  .clist { list-style: none; margin: 0; padding: 0; flex: 1; position: relative; }
+  .crow { position: relative; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); align-items: center;
+    padding: var(--s2) var(--s3) var(--s2) var(--s4); border-bottom: 1px solid var(--line); background: var(--panel); }
+  .crow .tint { position: absolute; inset: 0; background: var(--draft-row); pointer-events: none; }
+  .crow .selb { position: absolute; inset: 0; background: var(--sel); box-shadow: inset 3px 0 var(--accent); opacity: 0; }
+  .crow > :not(.tint):not(.selb) { position: relative; }
+  .crow .tn { font-weight: 600; }
+  .when { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  .crow.unread .when { color: var(--wa); font-weight: 600; }
+  .cn { display: flex; align-items: center; gap: var(--s1); min-width: 0; white-space: nowrap; }
+  .cn .sd { margin-left: var(--s1); }
+  .sd { width: 8px; height: 8px; border-radius: 50%; background: var(--st); flex: none; display: inline-block; }
+  .stage-l { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+  .prev { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow.unread .prev .t { color: var(--text); font-weight: 600; }
+  .prev .dl { color: var(--accent); font-weight: 600; }
+  .unread-n { justify-self: end; min-width: var(--badge); height: var(--badge); padding: 0 var(--s1); border-radius: 99px; background: var(--wa); color: var(--panel);
+    font-size: var(--fs-sm); line-height: var(--badge); text-align: center; font-weight: 600; }
+  .empty { color: var(--muted); padding: var(--s5); text-align: center; margin: 0; }
+  .caught { position: absolute; left: 0; right: 0; top: 120px; text-align: center; }
+  .caught b { display: block; font-size: var(--fs-lg); color: var(--text); font-weight: 600; margin-bottom: 2px; }
+  .caught svg { width: 36px; height: 36px; color: var(--wa); display: block; margin: 0 auto var(--s2); }
+
+  .chat { position: relative; min-width: 0; min-height: 0; background: var(--bg); }
+  .conv { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .chead { background: var(--panel); border-bottom: 1px solid var(--line); padding: var(--s3) var(--s4); }
+  .ctitle { display: flex; align-items: center; gap: var(--s2); }
+  .ctitle h2 { margin: 0; font-size: var(--fs-lg); white-space: nowrap; }
+  .thread { flex: 1; min-height: 0; padding: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
+  .msgs { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+  .msgs > li { display: flex; flex-direction: column; align-items: flex-start; position: relative; }
+  .msgs > li.me, .msgs > li.dchain { align-items: flex-end; }
+  .msg { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--email); border-radius: var(--radius); padding: var(--s2) var(--s3); max-width: 85%; }
+  .msg.whatsapp { border-left-color: var(--wa); }
+  li.me .msg { background: var(--me); }
+  .meta { font-size: var(--fs-sm); color: var(--muted); margin-bottom: var(--s1); }
+  .subject { font-weight: 600; margin-bottom: var(--s1); white-space: nowrap; }
+  .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dchain { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); }
+  .scene { margin: 0; color: var(--muted); font-size: var(--fs-sm); text-align: right; }
+  .msg.draft { width: min(85%, 40em); background: var(--draft); border-style: dashed; border-color: var(--muted); position: relative; }
+  .msg.draft.whatsapp { border-left-color: var(--wa); } .msg.draft.email { border-left-color: var(--email); }
+  .dedit { border-radius: var(--radius); position: relative; }
+  .dedit.focus { outline: 2px solid var(--accent); outline-offset: var(--s1); }
+  .hl { border-radius: 2px; }
+  .caret { display: inline-block; width: 1.5px; height: 1.15em; background: var(--text); vertical-align: -0.2em; margin: 0 -0.75px; }
+  .dmeta { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); color: var(--muted); margin-top: var(--s1); }
+  .dbtns { display: flex; align-items: center; gap: var(--s1); }
+  .rc { display: grid; place-items: center; border-radius: 50%; color: var(--panel); width: var(--hit); height: var(--hit); background: var(--ok); }
+  .rc.no { width: var(--icon); height: var(--icon); background: var(--err); }
+  .rc svg { width: var(--fs); height: var(--fs); } .rc.no svg { width: var(--fs-sm); height: var(--fs-sm); }
+  .sentcopy { position: absolute; right: 0; top: 0; }
+  .shimmer { position: absolute; inset: -2px -4px; border-radius: 4px; pointer-events: none;
+    background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,.0) 35%, rgba(255,255,255,.85) 50%, rgba(255,255,255,0) 65%, transparent 100%);
+    background-size: 220% 100%; }
+  .composer { background: var(--panel); border-top: 1px solid var(--line); padding: var(--s2) var(--s4) var(--s3); }
+  .cline { display: flex; align-items: flex-end; gap: var(--s1); }
+  .ctext { flex: 1; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); min-height: 38px; white-space: nowrap; }
+  .ctext.focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ctext .ph { color: #8a8984; }
+  .ib { display: inline-grid; place-items: center; width: var(--hit); height: 38px; color: var(--muted); }
+  .ib svg { width: var(--icon); height: var(--icon); }
+  .cplast { display: block; padding: var(--s2) var(--s4); color: var(--muted); font-size: var(--fs-sm); background: var(--panel); border-top: 1px solid var(--line); }
+
+  /* Playbooks → What I learned */
+  .plist .crow { grid-template-columns: 1fr; }
+  .plist .ts { color: var(--muted); font-size: var(--fs-sm); }
+  .plist h3 { margin: 0; height: 32px; padding: 0 var(--s4); display: flex; align-items: center; background: var(--bg); border-bottom: 1px solid var(--line);
+    font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+  .editor { background: var(--bg); padding: var(--s5); overflow: hidden; }
+  .editor h1 { font-size: 22px; margin-bottom: var(--s4); }
+  .changes { list-style: none; margin: 0; padding: 0; max-width: 640px; border-top: 1px solid var(--line); }
+  .card { position: relative; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); background: var(--panel); box-shadow: inset 3px 0 var(--line); }
+  .card h3 { margin: 0 0 var(--s1); font-size: var(--fs); display: flex; justify-content: space-between; gap: var(--s3); }
+  .card h3 time { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+  .lessons { list-style: none; margin: 0; padding: 0; }
+  .note { margin: 0; font-size: var(--fs-sm); } .note b { font-weight: 600; }
+  .why { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+  .why b { color: var(--text); font-weight: 600; }
+  .tools { display: flex; align-items: center; justify-content: space-between; margin-top: var(--s2); }
+  .linkish { color: var(--accent); font-size: var(--fs-sm); }
+  .btn { font-size: var(--fs-sm); padding: 2px var(--s2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); display: inline-flex; align-items: center; gap: 4px; }
+  .btn svg { width: var(--fs); height: var(--fs); }
+  .drawline { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--accent); width: 100%; transform-origin: 0 0; }
+  .older { opacity: .75; }
+
+  /* Outside the window: notification cards, the WhatsApp hand-off, captions, end card */
+  .notif { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .nbox { position: absolute; left: 0; top: 0; background: var(--panel); overflow: hidden; }
+  .ncontent { position: absolute; left: 0; top: 0; width: 340px; padding: 12px 14px 12px 18px; transform-origin: 0 0; }
+  .nhead { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .nhead .app { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: #fff; }
+  .nhead .app svg { width: 13px; height: 13px; }
+  .nhead .nt { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .nfrom { font-weight: 600; }
+  .ntext { color: var(--text); }
+  .nsub { font-weight: 600; }
+  .nprev { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #wa { position: absolute; width: 440px; height: 600px; border-radius: 12px; overflow: hidden; background: #f2f1ec; display: flex; flex-direction: column;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 28px 70px rgba(30,40,30,.22), 0 4px 14px rgba(30,40,30,.08); font-size: 16px; }
+  #wa .wtb { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #e9e8e3; border-bottom: 1px solid #dddcd6; position: relative; }
+  #wa .wtb i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  #wa .wtb i:nth-child(1) { background: #ec6a5e; } #wa .wtb i:nth-child(2) { background: #f4bf4f; } #wa .wtb i:nth-child(3) { background: #61c554; }
+  #wa .wtb b { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+  #wa .whead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e3e2dc; }
+  #wa .av { width: 38px; height: 38px; border-radius: 50%; background: #c9dccf; color: #1f5d3e; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+  #wa .whead small { display: block; color: var(--muted); font-size: 12px; }
+  #wa .wbody { flex: 1; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+  #wa .wb { max-width: 80%; padding: 8px 12px; border-radius: 10px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+  #wa .wb.mine { align-self: flex-end; background: #d9f4dc; }
+  #wa .wb small { display: block; text-align: right; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  #wa .winput { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #fff; border-top: 1px solid #e3e2dc; }
+  #wa .wfield { flex: 1; padding: 10px 14px; border-radius: 20px; background: #f2f1ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #wa .wsend { width: 42px; height: 42px; border-radius: 50%; background: var(--wa); color: #fff; display: grid; place-items: center; }
+  #wa .wsend svg { width: 20px; height: 20px; }
+
+  #topfade { position: absolute; left: 0; right: 0; top: 0; height: 250px; background: linear-gradient(var(--bg) 0, var(--bg) 150px, color-mix(in srgb, var(--bg) 0%, transparent) 250px); }
+  #caption { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font: 600 60px/1.2 -apple-system, system-ui, sans-serif; letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
+  #dip { position: absolute; inset: 0; background: var(--bg); }
+  #later { position: absolute; left: 0; right: 0; top: 520px; text-align: center; color: var(--muted); font-size: 28px; }
+  #endcard { position: absolute; left: 0; right: 0; top: 400px; text-align: center; }
+  #endcard .wm { font: 600 96px/1.1 -apple-system, system-ui, sans-serif; letter-spacing: -0.03em; color: var(--text); }
+  #endcard .tag { font: 400 40px/1.3 -apple-system, system-ui, sans-serif; letter-spacing: -0.01em; color: var(--muted); margin-top: 14px; }
+  #pointer { position: absolute; left: 0; top: 0; width: 30px; height: 44px; transform-origin: 3px 3px; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="stage">
+    <div id="win">
+      <div class="titlebar"><i></i><i></i><i></i><b>Outreach</b></div>
+      <div class="app">
+        <nav class="rail">
+          <a id="r-messages" class="on"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12v8.5H8.5L5 16v-3H4z"/></svg><span>Messages</span><span class="count-badge" id="mbadge">4</span></a>
+          <a><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M10 5.5h7M10 11.5h7M10 16.5h7M3.5 16.5h3"/></svg><span>Tasks</span></a>
+          <a><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h7l3.5 3.5v11.5h-10.5zM12 2.5V6h3.5M7.5 10h6M7.5 13h6"/></svg><span>Templates</span></a>
+          <a id="r-playbooks"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h3v3H4zM4 12.5h3v3H4zM13 8.5h3v3h-3zM7 6h3.5v8H7M10.5 10H13"/></svg><span>Playbooks</span></a>
+          <a><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="6.5" r="3"/><path d="M4 17c.6-3.2 3-5 6-5s5.4 1.8 6 5"/></svg><span>You</span></a>
+          <a><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10.5" r="2.5"/><circle cx="10" cy="3.5" r="1.5"/><circle cx="16" cy="14.5" r="1.5"/><circle cx="4" cy="14.5" r="1.5"/><path d="M10 5v3M14.7 13.7l-2.5-1.9M5.3 13.7l2.5-1.9"/></svg><span>Connections</span></a>
+          <a><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5M12 5h5M3 10h9M16 10h1M3 15h2M9 15h8"/><circle cx="10" cy="5" r="2"/><circle cx="14" cy="10" r="2"/><circle cx="7" cy="15" r="2"/></svg><span>Settings</span></a>
+        </nav>
+        <div class="view">
+          <!-- Messages -->
+          <div class="pane" id="v-messages">
+            <div class="tsplit">
+              <div class="tlist">
+                <header>
+                  <div class="bar"><h1>Messages</h1>
+                    <div class="filters"><span class="on">Requests</span><span>Unanswered</span><span>All</span></div></div>
+                  <div class="search">Search name, stage, message…&nbsp; ( / )</div>
+                </header>
+                <ul class="clist" id="clist"></ul>
+                <div class="caught" id="caught"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="15"/><path d="M11.5 18.5l4.5 4.5 8.5-9"/></svg><b>All caught up.</b><span class="stage-l">No replies waiting.</span></div>
+              </div>
+              <div class="chat">
+                <div class="conv" id="conv-none"><p class="empty" style="margin:auto">Pick a chat.</p></div>
+                <div class="conv" id="conv-daniel">
+                  <div class="chead"><div class="ctitle"><h2>Daniel Hart</h2><span class="stage-l">Thinking about it</span></div></div>
+                  <div class="thread">
+                    <ul class="msgs">
+                      <li><div class="msg whatsapp" id="b1"><div class="meta">Fri 16:02</div><div class="body">Hi! I saw your coaching program. Could we talk next week?</div></div></li>
+                      <li><div class="msg email" id="b2"><div class="meta">Sat 10:15</div><div class="subject">Re: Booking a consultation</div><div class="body">Monday at 18:00 works for me. See you then.</div></div></li>
+                      <li><div class="msg whatsapp" id="b3"><div class="meta">Mon 17:56</div><div class="body">Running 5 min late, sorry!</div></div></li>
+                      <li><div class="msg email" id="b4"><div class="meta">Tue 18:40</div><div class="subject">Re: Our call on Monday</div><div class="body">Thanks for the call on Monday. I need to think about the price.</div></div></li>
+                      <li><div class="msg whatsapp" id="b5"><div class="meta">Wed 09:12</div><div class="body">Is paying in parts possible?</div></div></li>
+                      <li class="dchain" id="d-chain">
+                        <p class="scene" id="d-scene">Followed Thinking about it · step 2 of 4 · template “Installments” · adapted</p>
+                        <div style="position:relative; width:min(85%, 40em)">
+                          <div class="msg draft email" id="d-draft" style="width:100%">
+                            <div class="subject">Re: Our call on Monday</div>
+                            <div class="body dedit" id="d-edit">Hi Daniel, yes, you can split it into three monthly payments. Shall I hold your place in the January group while you decide? I'm free <span id="d-word" class="hl">Thursday at 10</span> if a quick call helps.</div>
+                            <div class="dmeta"><span id="d-status"></span><span class="dbtns">
+                              <span class="rc no"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
+                              <span class="rc" id="d-send"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></svg></span></span></div>
+                          </div>
+                          <div class="msg email sentcopy" id="d-sent" style="width:100%; background: var(--me)">
+                            <div class="meta">You · 10:02</div>
+                            <div class="subject">Re: Our call on Monday</div>
+                            <div class="body">Hi Daniel, yes, you can split it into three monthly payments. Shall I hold your place in the January group while you decide? I'm free Friday at 9 if a quick call helps.</div>
+                          </div>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="composer"><div class="cline"><div class="ctext"><span class="ph">Note for a new version (optional) · Enter</span></div>
+                    <span class="ib"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6zM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span></div></div>
+                  <div class="cplast">Discuss the draft with the AI…</div>
+                </div>
+                <div class="conv" id="conv-tom">
+                  <div class="chead"><div class="ctitle"><h2>Tom Becker</h2><span class="stage-l">Not answered</span></div></div>
+                  <div class="thread">
+                    <ul class="msgs">
+                      <li><div class="msg whatsapp"><div class="meta">Thu 19:02</div><div class="body">Hi, a friend told me about your coaching. How does it work?</div></div></li>
+                      <li class="me"><div class="msg whatsapp"><div class="meta">You · Thu 19:30</div><div class="body">Hi Tom! It's a 12-week program with one call a week. Happy to send you the plan.</div></div></li>
+                      <li><div class="msg whatsapp"><div class="meta">Sat 11:05</div><div class="body">Sounds good. Send me the plan, I'll have a look.</div></div></li>
+                      <li class="me"><div class="msg whatsapp"><div class="meta">You · Sat 11:20</div><div class="body">Here it is: the 12-week plan, with the dates for the January group.</div></div></li>
+                      <li class="dchain">
+                        <p class="scene">Followed No reply · step 2 of 3 · due today</p>
+                        <div class="msg draft whatsapp" id="t-draft">
+                          <div class="body dedit" id="t-body" style="position:relative">
+                            <div id="t-old">Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</div>
+                            <div id="t-new" style="position:absolute; left:0; top:0; right:0">Hey Tom 🙂 still keen? Happy to answer anything.</div>
+                            <div class="shimmer" id="t-shim"></div>
+                          </div>
+                          <div class="dmeta"><span id="t-status"></span><span class="dbtns">
+                            <span class="rc no"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
+                            <span class="rc" id="t-send"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></svg></span></span></div>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="composer"><div class="cline"><div class="ctext" id="t-comp"><span class="ph" id="t-ph">Note for a new version (optional) · Enter</span><span id="t-typed"></span><span class="caret" id="t-caret"></span></div>
+                    <span class="ib"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6zM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span></div></div>
+                  <div class="cplast">Discuss the draft with the AI…</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Playbooks → What I learned -->
+          <div class="pane" id="v-playbooks">
+            <div class="tsplit" style="--list-w: 300px">
+              <div class="tlist plist">
+                <header><div class="bar" style="margin:0"><h1>Playbooks</h1></div></header>
+                <ul class="clist">
+                  <li class="crow"><div class="selb" style="opacity:1"></div><span class="tn">What I learned</span><span class="ts">2 min ago</span></li>
+                  <li><h3>Client stopped replying</h3></li>
+                  <li class="crow"><span class="tn">No reply</span><span class="ts">3 steps · Not answered</span></li>
+                  <li class="crow"><span class="tn">Gone quiet after the call</span><span class="ts">4 steps · Thinking about it</span></li>
+                  <li><h3>In conversation</h3></li>
+                  <li class="crow"><span class="tn">Thinking about it</span><span class="ts">4 steps · Thinking about it</span></li>
+                  <li class="crow"><span class="tn">New lead</span><span class="ts">2 steps · New lead</span></li>
+                  <li class="crow"><span class="tn">After a no show</span><span class="ts">2 steps · No show</span></li>
+                </ul>
+              </div>
+              <div class="editor">
+                <h1>What I learned</h1>
+                <ul class="changes">
+                  <li class="card" id="l-new"><h3><span>From your note on Tom Becker</span><time>2 min ago</time></h3>
+                    <ul class="lessons"><li><p class="note"><b>Tom Becker</b> · “shorter, warmer”</p>
+                      <p class="why">→ <b>Changed</b> · No-reply follow-ups: shorter and warmer.</p></li></ul>
+                    <div class="tools"><span class="linkish">Show change</span>
+                      <span class="btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5L3 6l2.5 2.5M3 6h6.5a3.5 3.5 0 010 7H7"/></svg>Undo</span></div>
+                    <div class="drawline" id="l-line"></div>
+                  </li>
+                  <li class="card older"><h3><span>From your edit on Daniel Hart</span><time>8 min ago</time></h3>
+                    <ul class="lessons"><li><p class="note"><b>Daniel Hart</b> · your edit</p>
+                      <p class="why">→ <b>Kept for this chat only</b> · Friday mornings suit him better.</p></li></ul>
+                    <div class="tools"><span class="linkish">Show change</span>
+                      <span class="btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5L3 6l2.5 2.5M3 6h6.5a3.5 3.5 0 010 7H7"/></svg>Undo</span></div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="cards"></div>
+  <div id="wa">
+    <div class="wtb"><i></i><i></i><i></i><b>WhatsApp</b></div>
+    <div class="whead"><span class="av">TB</span><span><b>Tom Becker</b><small>last seen today at 08:31</small></span></div>
+    <div class="wbody">
+      <div class="wb">Sounds good. Send me the plan, I'll have a look.<small>Sat 11:05</small></div>
+      <div class="wb mine">Here it is: the 12-week plan, with the dates for the January group.<small>Sat 11:20</small></div>
+      <div class="wb mine" id="wa-sent">Hey Tom 🙂 still keen? Happy to answer anything.<small>10:06</small></div>
+    </div>
+    <div class="winput"><span class="wfield" id="wa-field">Hey Tom 🙂 still keen? Happy to answer anything.</span>
+      <span class="wsend" id="wa-send"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4.5M5 9.2l5-5 5 5"/></svg></span></div>
+  </div>
+  <div id="topfade"></div>
+  <div id="caption"></div>
+  <div id="dip"></div>
+  <div id="later">A few minutes later</div>
+  <div id="endcard"><div class="wm">Outreach</div><div class="tag">Your follow-ups, already written.</div></div>
+  <svg id="pointer" viewBox="0 0 30 44"><path d="M3 3v29.5l7-6.6 4.7 10.9 5-2.1-4.6-10.6h9.6z" fill="#111" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>
+</div>
+
+<script>
+'use strict';
+const DURATION = 28200;
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+// cubic-bezier(.2,.8,.2,1), the storyboard's one easing
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (s) => ((ax * s + bx) * s + cx) * s, Y = (s) => ((ay * s + by) * s + cy) * s, dX = (s) => (3 * ax * s + 2 * bx) * s + cx;
+  return (p) => { if (p <= 0) return 0; if (p >= 1) return 1; let s = p;
+    for (let i = 0; i < 8; i++) { const e = X(s) - p, d = dX(s); if (Math.abs(e) < 1e-6 || !d) break; s -= e / d; }
+    return Y(clamp(s)); };
+}
+const ease = bezier(.2, .8, .2, 1);
+const inout = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const sine = (p) => (1 - Math.cos(Math.PI * clamp(p))) / 2;
+
+// Window placement in the frame (base camera)
+const K = 1.08, WX = (1920 - 1180 * K) / 2, WY = 1080 - 780 * K - 40;
+const win = $('#win');
+win.style.left = WX + 'px'; win.style.top = WY + 'px'; win.style.transform = `scale(${K})`;
+
+// ---- Data: list rows ----
+const ROWS = [
+  { id: 'daniel', name: 'Daniel Hart', st: 2, stage: 'Thinking about it', when: 'Wed', draft: 'Hi Daniel, yes, you can split it into three monthly payments.', sent: 'Hi Daniel, yes, you can split it into three monthly payments.' },
+  { id: 'tom', name: 'Tom Becker', st: 5, stage: 'Not answered', when: 'Sat', draft: 'Hi Tom, just checking in. Did you get a chance to look at the plan I sent?', sent: 'Hey Tom 🙂 still keen? Happy to answer anything.' },
+  { id: 'lukas', name: 'Lukas Weber', st: 4, stage: 'To be booked', when: 'Fri', draft: 'Great to hear. Does Tuesday at 17:00 work for the first session?' },
+  { id: 'adam', name: 'Adam Novak', st: 6, stage: 'New lead', when: 'Fri', draft: 'Hi Adam, thanks for reaching out. Happy to tell you more about the program.' },
+  { id: 'chris', name: 'Chris Moll', st: 3, stage: 'No show', when: 'Fri', text: 'Sorry I missed it. Can we move it to next week?', unread: 1 },
+  { id: 'petr', name: 'Petr Sova', st: 1, stage: 'Installments', when: 'Thu', text: 'Got it, thanks! First payment is on its way.' },
+];
+const clist = $('#clist');
+for (const r of ROWS) {
+  const li = document.createElement('li');
+  li.innerHTML = `<div class="crow${r.unread ? ' unread' : ''}" id="row-${r.id}">${r.draft ? '<div class="tint"></div>' : ''}<div class="selb"></div>
+    <span class="cn"><span class="tn">${r.name}</span><span class="sd" style="--st: var(--st-${r.st})"></span><span class="stage-l">${r.stage}</span></span>
+    <span class="when">${r.when}</span>
+    <span class="prev">${r.draft ? `<span class="dl">Draft:</span> <span class="t">${r.draft}</span>` : `<span class="t">${r.text}</span>`}</span>
+    ${r.unread ? `<span class="unread-n">${r.unread}</span>` : ''}</div>`;
+  clist.appendChild(li);
+}
+const row = (id) => $('#row-' + id);
+function setRowSent(id, on) {
+  const r = ROWS.find((x) => x.id === id), el = row(id), prev = el.querySelector('.prev'), tint = el.querySelector('.tint');
+  const html = on ? `You: <span class="t">${r.sent}</span>` : `<span class="dl">Draft:</span> <span class="t">${r.draft}</span>`;
+  if (prev.innerHTML !== html) prev.innerHTML = html;
+  if (tint) tint.style.opacity = on ? 0 : 1;
+}
+
+// ---- Notification cards (S1) — the five messages from Daniel, out of order ----
+const APP = {
+  whatsapp: { name: 'WhatsApp', color: '#1f7f50', icon: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3h9v6.2H6L3.5 11.5V9.2h-1z"/></svg>' },
+  email: { name: 'Mail', color: '#2f5bd3', icon: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2" y="3.5" width="10" height="7.5" rx="1"/><path d="M2.5 4.2L7 7.6l4.5-3.4"/></svg>' },
+};
+// x, y = card centre at u=0; vx, vy = drift px/s; a = appear time (ms); b = bubble id
+const CARDS = [
+  { b: 'b5', ch: 'whatsapp', time: 'Wed 09:12', text: 'Is paying in parts possible?', x: 360, y: 400, vx: 26, vy: -4, a: -600 },
+  { b: 'b4', ch: 'email', time: 'Tue 18:40', sub: 'Re: Our call on Monday', text: 'Thanks for the call on Monday. I need to think about the price.', x: 1440, y: 330, vx: -16, vy: 5, a: 120 },
+  { b: 'b1', ch: 'whatsapp', time: 'Fri 16:02', text: 'Hi! I saw your coaching program. Could we talk next week?', x: 700, y: 790, vx: 14, vy: -6, a: 330 },
+  { b: 'b2', ch: 'email', time: 'Sat 10:15', sub: 'Re: Booking a consultation', text: 'Monday at 18:00 works for me. See you then.', x: 1180, y: 600, vx: -12, vy: -5, a: 520 },
+  { b: 'b3', ch: 'whatsapp', time: 'Mon 17:56', text: 'Running 5 min late, sorry!', x: 1560, y: 860, vx: -18, vy: -3, a: 700 },
+];
+const CS = 1.3; // card content scale
+const ORDER = ['b1', 'b2', 'b3', 'b4', 'b5'];
+for (const c of CARDS) {
+  const el = document.createElement('div'); el.className = 'notif';
+  el.innerHTML = `<div class="nbox"><div class="ncontent"><div class="nhead"><span class="app" style="background:${APP[c.ch].color}">${APP[c.ch].icon}</span>${APP[c.ch].name}<span class="nt">${c.time}</span></div>
+    <div class="nfrom">Daniel Hart</div>${c.sub ? `<div class="nsub">${c.sub}</div><div class="nprev">${c.text}</div>` : `<div class="ntext">${c.text}</div>`}</div></div>`;
+  $('#cards').appendChild(el);
+  c.el = el; c.box = el.firstChild; c.content = el.querySelector('.ncontent');
+}
+for (const c of CARDS) { c.w = 340 * CS; c.h = c.content.offsetHeight * CS; c.content.style.transform = `scale(${CS})`; }
+// One continuous drift for each card; u = time relative to the loop start
+function cardRest(c, u) {
+  const s = u / 1000;
+  const appear = sine(seg(u, c.a, c.a + 900));
+  return { x: c.x + c.vx * s - c.w / 2, y: c.y + c.vy * s - c.h / 2 + (1 - appear) * 14, o: appear };
+}
+
+// ---- Camera: zoom Z about a window point F (logical px); the point stays put on screen ----
+const stage = $('#stage');
+const toScreen = (lx, ly) => [WX + lx * K, WY + ly * K];
+function hermite(p0, p1, m0, m1, s) {
+  const s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1;
+}
+let ANCH = {};
+function measureAnchors() {
+  // logical (window) centres of things, measured once with an identity camera
+  stage.style.transform = 'none';
+  const lc = (el, dx = 0.5, dy = 0.5) => { const r = el.getBoundingClientRect(); return [(r.left - WX + r.width * dx) / K, (r.top - WY + r.height * dy) / K]; };
+  const vis = (id, on) => { $(id).style.visibility = on ? 'visible' : 'hidden'; };
+  vis('#conv-daniel', true); vis('#conv-tom', true);
+  const b1 = $('#b1').getBoundingClientRect(), b5 = $('#b5').getBoundingClientRect();
+  ANCH.bubbles = [((b1.left + b5.right) / 2 - WX) / K, ((b1.top + b5.bottom) / 2 - WY) / K];
+  ANCH.ddraft = lc($('#d-draft'));
+  ANCH.tdraft = lc($('#t-draft'));
+  ANCH.tcomp = (() => { const a = $('#t-draft').getBoundingClientRect(), b = $('#t-comp').getBoundingClientRect(); return [((a.left + a.right) / 2 - WX) / K, ((a.top + b.bottom) / 2 - WY) / K]; })();
+  ANCH.learn = lc($('#l-new'), 0.5, 1);
+  // draft body heights for the S8 crossfade
+  ANCH.hOld = $('#t-old').offsetHeight; ANCH.hNew = $('#t-new').offsetHeight;
+}
+function camera(t) {
+  // returns { Z, F }
+  if (t < 1800) return { Z: 1.48, F: ANCH.bubbles };
+  if (t < 4200) return { Z: lerp(1.48, 1.45, (t - 1800) / 2400), F: ANCH.bubbles };
+  if (t < 6800) {
+    const s = seg(t, 4200, 5900), m0 = -0.03 / 2400 * 1700;
+    const z = t < 5900 ? hermite(1.45, 1.0, m0, -0.00, s) : 1.0 - 0.01 * seg(t, 5900, 6800);
+    return { Z: t < 5900 ? z : z, F: ANCH.bubbles };
+  }
+  if (t < 12800) return { Z: lerp(1.27, 1.34, ease(seg(t, 6800, 12800))), F: ANCH.ddraft };
+  if (t < 14400) return { Z: 1.0, F: ANCH.ddraft };
+  if (t < 17200) return { Z: lerp(1.0, 1.04, ease(seg(t, 14400, 17200))), F: ANCH.tdraft };
+  if (t < 20200) return { Z: lerp(1.27, 1.32, ease(seg(t, 17200, 20200))), F: ANCH.tcomp };
+  if (t < 22200) return { Z: 1.0, F: ANCH.tdraft };
+  if (t < 25200) return { Z: lerp(1.2, 1.25, ease(seg(t, 22900, 25200))), F: ANCH.learn };
+  return { Z: 1.0, F: ANCH.bubbles };
+}
+function applyCamera(cam) {
+  const [sx, sy] = toScreen(cam.F[0], cam.F[1]);
+  stage.style.transformOrigin = `${sx}px ${sy}px`;
+  stage.style.transform = `scale(${cam.Z})`;
+}
+
+// ---- Captions ----
+const CAPS = [
+  [0, 1800, 'WhatsApp here. Email there.'],
+  [1800, 4200, 'Now it’s one conversation.'],
+  [4200, 6800, 'Every reply, already drafted.'],
+  [6800, 10400, 'In your voice. At the right step.'],
+  [10400, 12800, 'Change a word. Or nothing.'],
+  [12800, 14400, 'Sent.'],
+  [14400, 17200, 'Nobody goes cold.'],
+  [17200, 20200, 'Not right? Just say so.'],
+  [20200, 22200, 'Ready in WhatsApp.'],
+  [22950, 25200, 'It learns from every edit.'],
+];
+function applyCaption(t) {
+  const el = $('#caption'); let o = 0, dy = 0, text = '';
+  for (const [a, b, c] of CAPS) {
+    if (t >= a && t < b) {
+      const i = ease(seg(t, a + 120, a + 340)), out = seg(t, b - 160, b);
+      text = c; o = i * (1 - out); dy = (1 - i) * 8; break;
+    }
+  }
+  if (el.textContent !== text) el.textContent = text;
+  el.style.opacity = o; el.style.transform = `translateY(${dy}px)`;
+}
+
+// ---- Pointer: eased, slightly curved moves between targets; 120 ms press dip ----
+const rectOf = (sel) => document.querySelector(sel).getBoundingClientRect();
+const at = (sel, dx = 0.5, dy = 0.5, ox = 0, oy = 0) => () => { const r = rectOf(sel); return [r.left + r.width * dx + ox, r.top + r.height * dy + oy]; };
+const P = [ // [arrive time, target, leave time]
+  [4300, at('#row-daniel', 0.62, 0.62), 7000],
+  [8000, at('#d-draft', 0, 0.62, -46, 0), 10480],
+  [10880, at('#d-word', 0.3, 0.6), 11200],
+  [11560, at('#d-word', 0.45, 1, -18, 34), 12820],
+  [13250, at('#d-send', 0.5, 0.55), 14420],
+  [14780, at('#row-tom', 0.55, 0.6), 15300],
+  [16200, at('#t-draft', 0, 0.5, -70, 10), 17240],
+  [17640, at('#t-comp', 0.3, 0.55), 19300],
+  [19700, at('#t-comp', 0.3, 0.55, 60, -70), 20220],
+  [20600, at('#t-send', 0.5, 0.55), 20950],
+  [21550, at('#wa-send', 0.5, 0.55), 30000],
+];
+const CLICKS = [10900, 11000, 13300, 14800, 17660, 20640, 21600];
+function pointerPos(t) {
+  let i = 0; while (i < P.length - 1 && t >= P[i][2]) i++;
+  const [arr, tgt] = P[i];
+  if (i === 0 || t >= arr) return tgt();
+  const [, ptgt, leave] = P[i - 1];
+  const p = inout(seg(t, leave, arr)), a = ptgt(), b = tgt();
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, bow = Math.sin(Math.PI * p) * 0.1 * d;
+  return [lerp(a[0], b[0], p) + (-dy / d) * bow, lerp(a[1], b[1], p) + (dx / d) * bow];
+}
+function applyPointer(t) {
+  const el = $('#pointer');
+  const o = seg(t, 4400, 4700) * (1 - seg(t, 22050, 22200));
+  el.style.opacity = o;
+  if (!o) return;
+  const [x, y] = pointerPos(t);
+  let s = 1; for (const c of CLICKS) { const q = seg(t, c - 60, c + 60); if (q > 0 && q < 1) s = 1 - 0.14 * Math.sin(Math.PI * q); }
+  el.style.transform = `translate(${x - 3}px, ${y - 3}px) scale(${s})`;
+}
+
+// ---- The whole picture at time t ----
+const fade = (el, o) => { el.style.opacity = o; el.style.visibility = o <= 0 ? 'hidden' : 'visible'; };
+function render(tIn) {
+  const t = ((tIn % DURATION) + DURATION) % DURATION;
+  const cam = camera(t); applyCamera(cam);
+  const playbooks = t >= 22350 && t < 25350;
+  fade($('#v-playbooks'), playbooks ? 1 : 0); fade($('#v-messages'), playbooks ? 0 : 1);
+  $('#r-messages').classList.toggle('on', !playbooks); $('#r-playbooks').classList.toggle('on', playbooks);
+
+  // Window: fades in during S2, dissolves in S11
+  let wo = 0;
+  if (t >= 1900 && t < 26300) wo = sine(seg(t, 1900, 2700));
+  if (t >= 26300) wo = 1 - sine(seg(t, 26300, 26900));
+  win.style.opacity = wo;
+  const ws = t >= 26300 ? 1 - 0.02 * ease(seg(t, 26300, 26900)) : 1;
+  win.style.transform = `translate(${590 * K * (1 - ws)}px, ${390 * K * (1 - ws)}px) scale(${K * ws})`;
+
+  // Which chat is open; list state
+  const final = t >= 25350; // S11's Requests list: Daniel and Tom are done
+  const conv = final ? 'none' : t < 14800 ? 'daniel' : 'tom';
+  for (const id of ['none', 'daniel', 'tom']) $('#conv-' + id).style.visibility = conv === id ? 'visible' : 'hidden';
+  row('daniel').querySelector('.selb').style.opacity = !final && t < 14800 ? 1 : 0;
+  row('tom').querySelector('.selb').style.opacity = !final && t >= 14800 ? 1 : 0;
+  setRowSent('daniel', t >= 13450 && !final); setRowSent('tom', t >= 21700 && !final);
+  const sentCount = (t >= 13450 ? 1 : 0) + (t >= 21700 ? 1 : 0);
+  const badge = $('#mbadge'), n = final ? (t >= 26200 ? 0 : 2) : 4 - sentCount;
+  badge.textContent = n; badge.style.visibility = n ? 'visible' : 'hidden';
+  // S11: Daniel and Tom have left Requests; the rest slide away 90 ms apart
+  ['daniel', 'tom'].forEach((id) => { row(id).parentNode.style.display = final ? 'none' : ''; });
+  ['lukas', 'adam', 'chris', 'petr'].forEach((id, i) => {
+    const p = final ? ease(seg(t, 25650 + i * 90, 25650 + i * 90 + 380)) : 0;
+    row(id).style.transform = `translateX(${-60 * p}px)`; row(id).style.opacity = 1 - p;
+  });
+  const cg = final ? ease(seg(t, 26100, 26400)) : 0;
+  $('#caught').style.opacity = cg; $('#caught').style.transform = `translateY(${(1 - cg) * 8}px)`;
+
+  // Daniel's draft: waiting (fades in), the scenario line brightens, edit, send
+  const dd = $('#d-draft'), dsent = $('#d-sent'), dscene = $('#d-scene');
+  const dIn = sine(seg(t, 4800, 5050));
+  const sendP = seg(t, 13380, 13680);
+  dd.style.opacity = dIn * (1 - sendP);
+  dscene.style.opacity = dIn * (1 - sendP);
+  const br = sine(seg(t, 7400, 8200));
+  dscene.style.color = `color-mix(in srgb, var(--text) ${Math.round(br * 100)}%, var(--muted))`;
+  const settle = ease(seg(t, 13380, 13900));
+  dsent.style.opacity = sendP;
+  dsent.style.transform = `translateY(${(1 - settle) * 4}px) scale(${0.985 + 0.015 * settle})`;
+  // in-place edit of "Thursday at 10"
+  const word = $('#d-word'), editing = t >= 10900 && t < 13380;
+  $('#d-edit').classList.toggle('focus', editing);
+  const TYPE0 = 11450, CPS = 12, NEWW = 'Friday at 9';
+  let wordHtml = 'Thursday at 10', hl = false;
+  if (t >= 11000 && t < TYPE0) hl = true;
+  if (t >= TYPE0) {
+    const nch = Math.min(NEWW.length, Math.floor((t - TYPE0) / 1000 * CPS) + 1);
+    const typing = t < TYPE0 + NEWW.length / CPS * 1000 + 300;
+    const blinkOn = typing || Math.floor((t - TYPE0) / 530) % 2 === 0;
+    wordHtml = NEWW.slice(0, nch) + (editing && blinkOn ? '<span class="caret"></span>' : '');
+  } else if (editing && !hl) {
+    wordHtml = 'Thursday at 10';
+  }
+  if (word.innerHTML !== wordHtml) word.innerHTML = wordHtml;
+  word.style.background = hl ? 'color-mix(in srgb, var(--accent) 24%, transparent)' : 'transparent';
+  const edited = sine(seg(t, 12350, 12600));
+  const ds = $('#d-status'); if (ds.textContent !== 'edited by you') ds.textContent = 'edited by you';
+  ds.style.opacity = edited;
+
+  // Tom's draft: note in the composer, Drafting…, new version
+  const NOTE = 'shorter, warmer', N0 = 17850, NCPS = 12;
+  const typed = t >= N0 && t < 19150 ? NOTE.slice(0, Math.min(NOTE.length, Math.floor((t - N0) / 1000 * NCPS) + 1)) : '';
+  if ($('#t-typed').textContent !== typed) $('#t-typed').textContent = typed;
+  const compFocus = t >= 17660 && t < 20640;
+  $('#t-comp').classList.toggle('focus', compFocus);
+  $('#t-ph').style.display = typed ? 'none' : '';
+  const typingNote = t < N0 + NOTE.length / NCPS * 1000 + 200;
+  $('#t-caret').style.display = compFocus && (typingNote || Math.floor(t / 530) % 2 === 0) ? '' : 'none';
+  $('#t-caret').style.marginLeft = typed ? '0' : '-1px';
+  const drafting = t >= 19150 && t < 19780;
+  const xf = sine(seg(t, 19780, 20030));
+  $('#t-old').style.opacity = t < 19150 ? 1 : drafting ? 0.35 : 0.35 * (1 - xf);
+  $('#t-new').style.opacity = xf;
+  $('#t-body').style.height = (t < 19780 ? ANCH.hOld : lerp(ANCH.hOld, ANCH.hNew, xf)) + 'px';
+  const shim = $('#t-shim');
+  shim.style.opacity = drafting ? sine(seg(t, 19150, 19250)) : t >= 19780 ? 1 - seg(t, 19780, 19900) : 0;
+  shim.style.backgroundPosition = `${lerp(160, -60, ((t - 19150) % 700) / 700)}% 0`;
+  const ts = $('#t-status'), tsText = t >= 19150 && t < 19780 ? 'Drafting…' : t >= 19780 ? 'from your note' : '';
+  if (ts.textContent !== tsText) ts.textContent = tsText;
+  ts.style.opacity = t >= 19780 ? sine(seg(t, 19780, 20030)) : 1;
+
+  // WhatsApp hand-off (S9)
+  const wa = $('#wa');
+  const wIn = ease(seg(t, 20720, 21250)), wOut = t >= 22050 ? seg(t, 22050, 22200) : 0;
+  const wv = t >= 20720 && t < 22200 ? wIn * (1 - wOut) : 0;
+  fade(wa, wv);
+  wa.style.left = (1400 + (1 - wIn) * 90) + 'px'; wa.style.top = '300px';
+  const sentP = ease(seg(t, 21650, 21900));
+  $('#wa-sent').style.display = t >= 21650 ? '' : 'none';
+  $('#wa-sent').style.opacity = sentP; $('#wa-sent').style.transform = `translateY(${(1 - sentP) * 10}px)`;
+  $('#wa-field').style.opacity = t >= 21650 ? 0 : 1;
+
+  // Playbooks: the new entry fades in, then its line draws left to right
+  const lp = ease(seg(t, 23250, 23600));
+  $('#l-new').style.opacity = lp; $('#l-new').style.transform = `translateY(${(1 - lp) * 6}px)`;
+  $('#l-line').style.transform = `scaleX(${inout(seg(t, 23500, 24350))})`;
+  $('#l-line').style.opacity = 1 - 0.6 * seg(t, 24600, 25100);
+
+  // Cards (S1, S2 morph, end of S11)
+  const inEnd = t >= 27500;
+  for (const c of CARDS) {
+    const k = ORDER.indexOf(c.b);
+    const m0 = 1800 + k * 110, m1 = m0 + 1050;
+    if (inEnd) {
+      if (c.b !== 'b5') { fade(c.el, 0); continue; }
+      const r = cardRest(c, t - DURATION); placeCard(c, r.x, r.y, c.w, c.h, r.o, 1, 0); continue;
+    }
+    if (t >= m1 + 200) { fade(c.el, 0); continue; }
+    const rest = cardRest(c, Math.min(t, m0));
+    if (t < m0) { placeCard(c, rest.x, rest.y, c.w, c.h, rest.o, 1, 0); continue; }
+    const p = inout(seg(t, m0, m1));
+    const br = document.getElementById(c.b).getBoundingClientRect();
+    const sc = cam.Z * K;
+    placeCard(c, lerp(rest.x, br.left, p), lerp(rest.y, br.top, p), lerp(c.w, br.width, p), lerp(c.h, br.height, p),
+      1 - seg(t, m1, m1 + 200), 1 - seg(p, 0.05, 0.45), p, sc, c.ch);
+  }
+  // real bubbles appear as each card lands
+  for (const c of CARDS) {
+    const k = ORDER.indexOf(c.b), m1 = 1800 + k * 110 + 1050;
+    document.getElementById(c.b).style.opacity = t < 25350 ? seg(t, m1 - 150, m1 + 150) : 1;
+  }
+
+  // Dips, "A few minutes later", end card
+  let dip = 0;
+  if (t >= 22200 && t < 23050) dip = t < 22350 ? sine(seg(t, 22200, 22350)) : t < 22900 ? 1 : 1 - sine(seg(t, 22900, 23050));
+  if (t >= 25200 && t < 25500) dip = t < 25350 ? sine(seg(t, 25200, 25350)) : 1 - sine(seg(t, 25350, 25500));
+  fade($('#dip'), dip);
+  const later = t >= 22350 && t < 22900 ? sine(seg(t, 22380, 22500)) * (1 - sine(seg(t, 22780, 22900))) : 0;
+  fade($('#later'), later);
+  const eIn = ease(seg(t, 26650, 27100)), eOut = sine(seg(t, 27550, 27900));
+  const eo = t >= 26650 ? eIn * (1 - eOut) : 0;
+  fade($('#endcard'), eo); $('#endcard').style.transform = `translateY(${(1 - eIn) * 8}px)`;
+
+  $('#topfade').style.opacity = clamp((cam.Z - 1) / 0.12) * wo;
+  applyCaption(t);
+  applyPointer(t);
+}
+function placeCard(c, x, y, w, h, o, contentO, p, sc = 1, ch) {
+  fade(c.el, o);
+  c.el.style.transform = `translate(${x}px, ${y}px)`;
+  const b = c.box.style;
+  b.width = w + 'px'; b.height = h + 'px';
+  const r = lerp(14, 6 * (sc || 1), p), edge = lerp(4 * CS, 3 * (sc || 1), p);
+  b.borderRadius = r + 'px';
+  const col = APP[c.ch].color;
+  b.boxShadow = `inset ${edge}px 0 ${col}, 0 0 0 ${lerp(1, sc, p)}px rgba(0,0,0,${lerp(0.06, 0.09, p)}), 0 ${lerp(14, 0, p)}px ${lerp(36, 0, p)}px rgba(40,40,30,${lerp(0.14, 0, p)})`;
+  c.content.style.opacity = contentO;
+}
+
+measureAnchors();
+window.DURATION = DURATION;
+window.render = render;
+window.sceneReady = document.fonts.ready.then(() => { measureAnchors(); render(0); return true; });
+</script>
+</body>
+</html>
