@@ -139,9 +139,9 @@ const DEMO = {
   },
   changes: [
     { id: 'ch1', at: M(2 * H), summary: 'Shorter, warmer follow-ups when there is no reply', undone: false, trigger: { kind: 'regenerate', personName: 'Tom Becker', note: 'shorter, warmer' },
-      ops: [{ op: 'setPlaybook', id: 'pb-noreply', before: null, after: null, reason: 'You asked for a shorter, warmer version.' }] },
+      ops: [{ op: 'setPlaybook', id: 'pb-noreply', stepsBefore: { s1: { ask: 'Check in on the plan and repeat the main benefits' } }, reason: 'You asked for a shorter, warmer version.' }] },
     { id: 'ch2', at: M(8 * H), summary: 'Name the start date of the next group', undone: false, trigger: { kind: 'approve', personName: 'Daniel Hart' },
-      ops: [{ op: 'setPlaybook', id: 'pb-thinking', before: null, after: null, reason: 'You added the January date to the draft.' }] },
+      ops: [{ op: 'setPlaybook', id: 'pb-thinking', stepsBefore: { s1: { ask: 'Answer their question' } }, reason: 'You added the January date to the draft.' }] },
   ],
   coachLog: [
     { id: 'run1', at: M(2 * H), trigger: 'regenerate', count: 1, summary: 'Follow-ups without a reply: shorter and warmer.', changeId: 'ch1',

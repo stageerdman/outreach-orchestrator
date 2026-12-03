@@ -25,6 +25,15 @@
     redoCount: {},      // personId -> how many redos so far
   };
   S.people.forEach((p) => p.history.forEach((m, i) => { m.id = `${p.id}-m${i}`; }));
+  // A learned playbook change: after = the playbook as it is now, before = the same
+  // playbook with the step texts listed in the op's `stepsBefore` (data.js).
+  S.changes.forEach((c) => c.ops.forEach((o) => {
+    if (o.op !== 'setPlaybook' || o.after) return;
+    const pb = S.playbooks.find((x) => x.id === o.id);
+    o.after = clone(pb);
+    o.before = clone(pb);
+    o.before.steps.forEach((s) => Object.assign(s, (o.stepsBefore || {})[s.id]));
+  }));
   const person = (id) => S.people.find((p) => p.id === id);
 
   // ---- the event stream
