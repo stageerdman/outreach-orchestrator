@@ -15,12 +15,19 @@ The branded features page for Outreach, plus a standalone image of each feature'
 | `features_05_all-caught-up_2x.png` | The closing card: *All caught up.* |
 | `copy.md` | The page copy and visual briefs (Steve). |
 | `export.js` | Re-exports every image from `features.html`. |
+| `standalone.js` / `check-standalone.js` | Builds the hero film and poster into `features.html`, then tests that the file works on its own. |
 
 The PNGs are 1120×880, which is 560×440 at 2×. Each visual is rebuilt in HTML/CSS from the app's own styles and the prototype's dummy data, so it stays sharp at any size.
 
 ## Hero video
 
-The hero plays `../loop-video/outreach-loop.mov`, the product loop. Keep `marketing/loop-video/` next to this folder. If a browser can't play the file, it shows the poster image instead.
+`features.html` is one self-contained file. You can copy it anywhere on its own and it still plays the hero film. The poster is built into the `<video>` as a data URI, so the hero never shows blank, even with JavaScript off. The film is a light copy of `../loop-video/outreach-loop.mov` (1920×1080, 30 fps, H.264, about 2 MB). It's stored as base64 in `<script id="film-data">` at the end of the file and plays from a `blob:` URL, which Safari handles. After you change the loop video or the poster, rebuild both into the page:
+
+```
+node standalone.js           # re-encode the film (--crf 28 by default; lower = sharper and bigger) and inline it with the poster
+node check-standalone.js     # copies ONLY features.html to an empty temp folder and opens it offline in Chrome and WebKit,
+                             # plus the in-folder copy: the film plays, every section animates in, no outside or failed requests
+```
 
 ## Re-export the images
 
