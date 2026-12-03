@@ -206,7 +206,7 @@
                     <div class="filters"><span class="on">Requests</span><span>Unanswered</span><span>All</span></div></div>
                   <div class="search">Search name, stage, message…&nbsp; ( / )</div>
                 </header>
-                <ul class="clist" id="clist"></ul>
+                <ul class="clist" id="clist" style="overflow:hidden"></ul>
                 <div class="caught" id="caught"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="15"/><path d="M11.5 18.5l4.5 4.5 8.5-9"/></svg><b>All caught up.</b><span class="stage-l">No replies waiting.</span></div>
               </div>
               <div class="chat">
@@ -254,9 +254,9 @@
                       <li class="dchain">
                         <p class="scene">Followed No reply · step 2 of 3 · due today</p>
                         <div class="msg draft whatsapp" id="t-draft">
-                          <div class="body dedit" id="t-body" style="position:relative">
-                            <div id="t-old">Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</div>
-                            <div id="t-new" style="position:absolute; left:0; top:0; right:0">Hey Tom 🙂 still keen? Happy to answer anything.</div>
+                          <div class="body dedit" id="t-body" style="position:relative; display:grid; align-items:start; overflow:hidden">
+                            <div id="t-old" style="grid-area:1/1">Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</div>
+                            <div id="t-new" style="grid-area:1/1">Hey Tom 🙂 still keen? Happy to answer anything.</div>
                             <div class="shimmer" id="t-shim"></div>
                           </div>
                           <div class="dmeta"><span id="t-status"></span><span class="dbtns">
@@ -552,7 +552,7 @@ function render(tIn) {
   ['daniel', 'tom'].forEach((id) => { row(id).parentNode.style.display = final ? 'none' : ''; });
   ['lukas', 'adam', 'chris', 'petr'].forEach((id, i) => {
     const p = final ? ease(seg(t, 25650 + i * 90, 25650 + i * 90 + 380)) : 0;
-    row(id).style.transform = `translateX(${-60 * p}px)`; row(id).style.opacity = 1 - p;
+    row(id).style.transform = `translateX(${60 * p}px)`; row(id).style.opacity = 1 - p;
   });
   const cg = final ? ease(seg(t, 26100, 26400)) : 0;
   $('#caught').style.opacity = cg; $('#caught').style.transform = `translateY(${(1 - cg) * 8}px)`;
@@ -600,9 +600,11 @@ function render(tIn) {
   $('#t-caret').style.marginLeft = typed ? '0' : '-1px';
   const drafting = t >= 19150 && t < 19780;
   const xf = sine(seg(t, 19780, 20030));
-  $('#t-old').style.opacity = t < 19150 ? 1 : drafting ? 0.35 : 0.35 * (1 - xf);
+  $('#t-old').style.opacity = t < 19150 ? 1 : drafting ? 0.3 * (1 - seg(t, 19150, 19400)) : 0;
   $('#t-new').style.opacity = xf;
-  $('#t-body').style.height = (t < 19780 ? ANCH.hOld : lerp(ANCH.hOld, ANCH.hNew, xf)) + 'px';
+  const tb = $('#t-body'); tb.style.height = '';
+  const hO = $('#t-old').offsetHeight, hN = $('#t-new').offsetHeight;
+  tb.style.height = (t < 19780 ? hO : lerp(hO, hN, xf)) + 'px';
   const shim = $('#t-shim');
   shim.style.opacity = drafting ? sine(seg(t, 19150, 19250)) : t >= 19780 ? 1 - seg(t, 19780, 19900) : 0;
   shim.style.backgroundPosition = `${lerp(160, -60, ((t - 19150) % 700) / 700)}% 0`;
@@ -643,12 +645,12 @@ function render(tIn) {
     const br = document.getElementById(c.b).getBoundingClientRect();
     const sc = cam.Z * K;
     placeCard(c, lerp(rest.x, br.left, p), lerp(rest.y, br.top, p), lerp(c.w, br.width, p), lerp(c.h, br.height, p),
-      1 - seg(t, m1, m1 + 200), 1 - seg(p, 0.05, 0.45), p, sc, c.ch);
+      1 - seg(p, 0.82, 1), 1 - seg(p, 0.5, 0.85), p, sc, c.ch);
   }
   // real bubbles appear as each card lands
   for (const c of CARDS) {
     const k = ORDER.indexOf(c.b), m1 = 1800 + k * 110 + 1050;
-    document.getElementById(c.b).style.opacity = t < 25350 ? seg(t, m1 - 150, m1 + 150) : 1;
+    document.getElementById(c.b).style.opacity = t < 25350 ? seg(t, m1 - 300, m1) : 1;
   }
 
   // Dips, "A few minutes later", end card
