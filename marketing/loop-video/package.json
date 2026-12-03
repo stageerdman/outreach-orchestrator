@@ -1,7 +1,7 @@
 {
   "name": "outreach-loop-video",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "description": "Renders the Outreach loop video from scene.html, frame by frame",
   "scripts": {
     "render": "node render.js",
