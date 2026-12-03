@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outreach · Every reply, every follow-up. Already written.</title>
+<meta name="description" content="Outreach drafts your WhatsApp and email messages in your voice. You just press send.">
+<script>
+  // Motion only with JS and without prefers-reduced-motion; otherwise every visual shows its end state.
+  (function () {
+    var d = document.documentElement;
+    var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    d.classList.add('js');
+    if (!rm) d.classList.add('motion');
+  })();
+</script>
+<style>
+  :root {
+    /* The app's own tokens, from public/index.html */
+    --bg: #f7f7f5; --panel: #fff; --text: #1d1d1b; --muted: #6b6a65; --line: #e6e5e0;
+    --accent: #2f5bd3; --email: #2f5bd3; --wa: #1f7f50; --me: #eef2fd; --err: #b3261e;
+    --draft: color-mix(in srgb, var(--muted) 14%, var(--bg)); --ok: var(--wa);
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --radius: 6px;
+    /* Page */
+    --tile: color-mix(in srgb, var(--muted) 6%, var(--bg));
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --shadow: 0 0 0 1px rgba(29, 29, 27, .05), 0 12px 32px rgba(29, 29, 27, .08), 0 2px 6px rgba(29, 29, 27, .04);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  html:not(.motion) { scroll-behavior: auto; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font);
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  a { color: inherit; }
+
+  /* Sub-nav */
+  .nav { position: sticky; top: 0; z-index: 10; height: 52px;
+    background: rgba(247, 247, 245, .78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid rgba(29, 29, 27, .08); }
+  .nav-in { max-width: 1120px; height: 100%; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; gap: 32px; }
+  .wordmark { font-weight: 600; font-size: 19px; letter-spacing: -0.015em; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+  .wordmark i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: block; }
+  .nav ul { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: 28px; font-size: 13px; }
+  .nav ul a { text-decoration: none; color: var(--muted); transition: color .2s; }
+  .nav ul a:hover { color: var(--text); }
+
+  /* Hero */
+  .hero { text-align: center; padding: 128px 32px 0; }
+  .hero h1 { margin: 0 auto; max-width: 11.5em; font-size: 80px; line-height: 1.04; font-weight: 600; letter-spacing: -0.035em; }
+  .hero .sub { margin: 28px auto 0; max-width: 26em; font-size: 24px; line-height: 1.4; color: var(--muted); letter-spacing: -0.01em; }
+  .film { max-width: 1120px; margin: 72px auto 0; }
+  .film video, .film img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--panel);
+    box-shadow: 0 0 0 1px rgba(29, 29, 27, .06), 0 40px 100px rgba(29, 29, 27, .14); }
+
+  /* Features */
+  main { padding: 0 32px; }
+  .feat { max-width: 1120px; margin: 0 auto; padding: 200px 0 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 96px;
+    grid-template-areas: "head viz" "body viz"; align-items: center; }
+  .feat.flip { grid-template-areas: "viz head" "viz body"; }
+  .head { grid-area: head; align-self: end; }
+  .body { grid-area: body; align-self: start; }
+  .viz-wrap { grid-area: viz; }
+  .eyebrow { margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--accent); }
+  .feat h2 { margin: 0; font-size: 56px; line-height: 1.07; font-weight: 600; letter-spacing: -0.02em; }
+  .desc { margin: 28px 0 0; max-width: 34em; font-size: 21px; line-height: 1.48; letter-spacing: -0.005em; }
+  .detail { margin: 20px 0 0; font-size: 15px; color: var(--muted); }
+
+  /* Tile: one fixed 560 x 440 canvas, scaled to the tile's width */
+  .tile { position: relative; width: 100%; aspect-ratio: 560 / 440; border-radius: 28px; background: var(--tile); overflow: hidden; }
+  .viz { position: absolute; left: 0; top: 0; width: 560px; height: 440px; transform-origin: 0 0; transform: scale(var(--k, 1));
+    font: 15px/1.45 var(--font); color: var(--text); }
+
+  /* Shared UI pieces (rebuilt from the app) */
+  .msg { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--email); border-radius: var(--radius); padding: var(--s2) var(--s3); }
+  .msg.wa { border-left-color: var(--wa); }
+  .msg.draft { background: var(--draft); border-style: dashed; border-color: var(--muted); position: relative; }
+  .msg.draft.wa { border-left-color: var(--wa); } .msg.draft.email { border-left-color: var(--email); }
+  .meta { font-size: 12px; color: var(--muted); margin-bottom: var(--s1); font-variant-numeric: tabular-nums; }
+  .msg p { margin: 0; }
+  .rc { display: grid; place-items: center; border-radius: 50%; color: var(--panel); width: 32px; height: 32px; background: var(--ok); }
+  .rc.no { width: 22px; height: 22px; background: var(--err); }
+  .rc svg { width: 16px; height: 16px; } .rc.no svg { width: 12px; height: 12px; }
+  .surface { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
+
+  /* 1 · One person. One conversation. */
+  .ncard { position: absolute; width: 204px; padding: 11px 14px 12px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow), inset 3px 0 var(--email); font-size: 13px; line-height: 1.4; }
+  .ncard.wa { box-shadow: var(--shadow), inset 3px 0 var(--wa); }
+  .nhead { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .nhead .app { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; color: #fff; background: var(--email); }
+  .ncard.wa .nhead .app { background: var(--wa); }
+  .nhead .app svg { width: 12px; height: 12px; }
+  .nhead time { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .nfrom { font-weight: 600; }
+  .nsub { font-weight: 600; }
+  .nprev { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v1 .c-mail { left: 20px; top: 108px; transform: rotate(3deg); }
+  .v1 .c-wa { left: 30px; top: 242px; transform: rotate(-4deg); }
+  .v1 .ncard { opacity: .45; }
+  .v1 .thread { position: absolute; left: 254px; top: 88px; width: 286px; background: var(--bg); overflow: hidden; }
+  .thread-h { padding: 13px 16px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
+  .thread-h b { font-weight: 600; } .thread-h span { color: var(--muted); }
+  .v1 .msgs { padding: 28px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .v1 .msg { max-width: 92%; align-self: flex-start; }
+
+  /* 2 · Sounds like you. On a good day. */
+  .v2 .them { position: absolute; left: 24px; top: 52px; font-size: 17px; }
+  .v2 .draft { position: absolute; left: 48px; top: 144px; width: 340px; font-size: 17px; line-height: 1.5; padding: 12px 16px; }
+  .v2 .acts { position: absolute; left: 48px; width: 340px; top: 0; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+  .hl { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 30%, transparent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .chip { position: absolute; left: 430px; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border-radius: 999px;
+    background: var(--panel); box-shadow: var(--shadow); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .chip svg { width: 14px; height: 14px; color: var(--accent); }
+  .chip span { color: var(--muted); }
+
+  /* 3 · Nobody goes cold. */
+  .v3 .h { position: absolute; left: 44px; top: 70px; font-size: 13px; color: var(--muted); }
+  .steps { position: absolute; left: 44px; right: 36px; top: 114px; list-style: none; margin: 0; padding: 0; }
+  .step { position: relative; padding: 0 0 26px 34px; }
+  .step:last-child { padding-bottom: 0; }
+  .step .t { font-size: 15px; font-weight: 600; line-height: 22px; }
+  .step .t span { font-weight: 400; color: var(--muted); }
+  .step .t .due { color: var(--accent); font-weight: 600; }
+  .dot { position: absolute; left: 3px; top: 4px; width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; }
+  .dot.done { background: var(--ok); color: #fff; } .dot.done svg { width: 9px; height: 9px; }
+  .dot.now { background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent); }
+  .dot.next { border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); background: var(--tile); }
+  .seg { position: absolute; left: 9px; top: 22px; bottom: -2px; width: 2px; transform-origin: 50% 0; }
+  .seg.solid { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+  .seg.dash { background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--muted) 45%, transparent) 0 5px, transparent 5px 10px); }
+  .quote { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  .v3 .draft { margin-top: 10px; width: 420px; font-size: 15px; line-height: 1.5; padding: 10px 14px; }
+
+  /* 4 · Say it once. It remembers. */
+  .v4 .composer { position: absolute; left: 40px; top: 56px; width: 480px; padding: 10px; }
+  .ctext { padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font-size: 15px; white-space: nowrap; min-height: 42px; display: flex; align-items: center; }
+  .caret { display: inline-block; width: 2px; height: 19px; margin-left: 1px; background: var(--accent); border-radius: 1px; }
+  .v4 .old, .v4 .new { position: absolute; width: 440px; font-size: 16px; line-height: 1.5; padding: 11px 15px; }
+  .v4 .old { left: 56px; top: 152px; opacity: .25; }
+  .v4 .new { left: 40px; top: 164px; box-shadow: 0 8px 24px rgba(29, 29, 27, .06); }
+  .learned { position: absolute; left: 40px; top: 250px; width: 480px; padding: 16px 20px 18px; overflow: hidden; }
+  .learned .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12px; color: var(--muted); }
+  .learned .lh b { color: var(--text); font-size: 13px; font-weight: 600; }
+  .learned .note { margin: 8px 0 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.005em; }
+  .learned .links { font-size: 13px; color: var(--accent); }
+  .learned .links span { color: var(--muted); margin: 0 6px; }
+  .drawline { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: 0 0; }
+
+  /* Closing: All caught up. */
+  .v5 .rows { position: absolute; left: 70px; right: 70px; top: 92px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .v5 .row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 12px 16px; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); font-size: 14px; opacity: 0; }
+  .v5 .row b { font-weight: 600; } .v5 .row time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .v5 .row .p { grid-column: 1 / -1; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .caught { position: absolute; left: 0; right: 0; top: 160px; text-align: center; }
+  .caught svg { width: 44px; height: 44px; color: var(--wa); display: block; margin: 0 auto 14px; }
+  .caught b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .caught span { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+
+  .closing { text-align: center; padding: 220px 32px 160px; }
+  .closing .tile { max-width: 560px; margin: 0 auto; }
+  .closing h2 { margin: 64px auto 0; font-size: 56px; line-height: 1.07; font-weight: 600; letter-spacing: -0.02em; }
+  .closing .wordmark { margin-top: 40px; font-size: 17px; color: var(--text); }
+
+  /* Motion: start states exist only with JS and without reduced motion */
+  .motion .hero h1, .motion .hero .sub, .motion .film { opacity: 0; transform: translateY(16px); }
+  .motion .hero.ready h1, .motion .hero.ready .sub, .motion .hero.ready .film { opacity: 1; transform: none; transition: opacity .9s var(--ease), transform .9s var(--ease); }
+  .motion .hero.ready .sub { transition-delay: .12s; } .motion .hero.ready .film { transition-delay: .24s; }
+
+  .motion .v1 .ncard { opacity: 1; }
+  .motion .v1 .msg { opacity: 0; transform: translateX(-220px); }
+  .motion .v1.in .ncard { opacity: .45; transition: opacity .7s var(--ease); }
+  .motion .v1.in .msg { opacity: 1; transform: none; transition: opacity .7s var(--ease), transform .7s var(--ease); }
+  .motion .v1.in .msg + .msg { transition-delay: .08s; }
+
+  .motion .v2 .them { opacity: 0; transform: translateY(8px); }
+  .motion .v2 .draft, .motion .v2 .acts { opacity: 0; }
+  .motion .v2 .chip { opacity: 0; transform: translateX(-6px); }
+  .motion .v2.in .them { opacity: 1; transform: none; transition: opacity .4s var(--ease), transform .4s var(--ease); }
+  .motion .v2.in .draft, .motion .v2.in .acts { opacity: 1; transition: opacity .25s var(--ease) .45s; }
+  .motion .v2.in .chip { opacity: 1; transform: none; transition: opacity .35s var(--ease) 1s, transform .35s var(--ease) 1s; }
+
+  .motion .v3 .seg { transform: scaleY(0); }
+  .motion .v3 .dot.now, .motion .v3 .dot.next, .motion .v3 .step:nth-child(n+2) .t { opacity: 0; }
+  .motion .v3 .draft { opacity: 0; }
+  .motion .v3.in .seg { transform: none; transition: transform .3s linear; }
+  .motion .v3.in .step:nth-child(2) .seg { transition-delay: .4s; }
+  .motion .v3.in .dot.now, .motion .v3.in .step:nth-child(2) .t { opacity: 1; transition: opacity .2s var(--ease) .3s; }
+  .motion .v3.in .dot.next, .motion .v3.in .step:nth-child(3) .t { opacity: 1; transition: opacity .2s var(--ease) .7s; }
+  .motion .v3.in .dot.now { animation: breathe 1.2s var(--ease) .5s 1 both; }
+  .motion .v3.in .draft { opacity: 1; transition: opacity .4s var(--ease) .9s; }
+  @keyframes breathe {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent); }
+    50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 12%, transparent); }
+    100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent); }
+  }
+
+  .motion .v4 .old { left: 40px; top: 164px; opacity: 1; }
+  .motion .v4 .new { opacity: 0; }
+  .motion .v4 .learned { opacity: 0; transform: translateY(8px); }
+  .motion .v4 .drawline { transform: scaleX(0); }
+  .motion .v4.done .old { left: 56px; top: 152px; opacity: .25; transition: all .6s var(--ease); }
+  .motion .v4.done .new { opacity: 1; transition: opacity .6s var(--ease); }
+  .motion .v4.done .learned { opacity: 1; transform: none; transition: opacity .5s var(--ease) .7s, transform .5s var(--ease) .7s; }
+  .motion .v4.done .drawline { transform: none; transition: transform .7s var(--ease) 1.1s; }
+
+  .motion .v5 .row { opacity: 1; }
+  .motion .v5 .caught { opacity: 0; transform: translateY(6px); }
+  .motion .v5.in .row { opacity: 0; transform: translateX(-48px); transition: opacity .35s var(--ease), transform .35s var(--ease); }
+  .motion .v5.in .row:nth-child(2) { transition-delay: .09s; } .motion .v5.in .row:nth-child(3) { transition-delay: .18s; } .motion .v5.in .row:nth-child(4) { transition-delay: .27s; }
+  .motion .v5.in .caught { opacity: 1; transform: none; transition: opacity .5s var(--ease) .6s, transform .5s var(--ease) .6s; }
+  .motion .closing h2, .motion .closing .wordmark { opacity: 0; transform: translateY(12px); }
+  .motion .closing.in h2, .motion .closing.in .wordmark { opacity: 1; transform: none; transition: opacity .8s var(--ease) 1s, transform .8s var(--ease) 1s; }
+  .motion .closing.in .wordmark { transition-delay: 1.2s; }
+
+  /* Tablet */
+  @media (max-width: 1080px) {
+    .hero h1 { font-size: 64px; }
+    .feat { column-gap: 56px; padding-top: 160px; }
+    .feat h2, .closing h2 { font-size: 46px; }
+    .desc { font-size: 19px; }
+  }
+  /* Phone: eyebrow, one-liner, visual, description */
+  @media (max-width: 760px) {
+    .nav ul { display: none; }
+    .nav-in, main, .hero { padding-left: 20px; padding-right: 20px; }
+    .hero { padding-top: 72px; }
+    .hero h1 { font-size: 44px; }
+    .hero .sub { font-size: 19px; margin-top: 20px; }
+    .film { margin-top: 44px; }
+    .feat, .feat.flip { grid-template-columns: 1fr; grid-template-areas: "head" "viz" "body"; padding-top: 120px; }
+    .head { margin-bottom: 32px; }
+    .feat h2, .closing h2 { font-size: 40px; }
+    .desc { font-size: 19px; margin-top: 28px; }
+    .tile { border-radius: 22px; }
+    .closing { padding: 140px 20px 110px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Features">
+  <div class="nav-in">
+    <a class="wordmark" href="#top"><i></i>Outreach</a>
+    <ul>
+      <li><a href="#every-channel">Every channel</a></li>
+      <li><a href="#your-voice">Your voice</a></li>
+      <li><a href="#follow-ups">Follow-ups</a></li>
+      <li><a href="#it-learns">It learns</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <h1>Every reply, every follow-up. Already written.</h1>
+  <p class="sub">Outreach drafts your WhatsApp and email messages in your voice. You just press send.</p>
+  <div class="film">
+    <video id="film" muted loop playsinline preload="metadata" poster="features_hero_poster.jpg" aria-label="Outreach: messages from Daniel and Tom arrive, the replies are already drafted, and the list ends all caught up.">
+      <source src="../loop-video/outreach-loop.mov" type="video/mp4">
+    </video>
+  </div>
+</header>
+
+<main>
+
+  <!-- 1 -->
+  <section class="feat" id="every-channel">
+    <div class="head">
+      <p class="eyebrow">Every channel</p>
+      <h2>One person. One conversation.</h2>
+    </div>
+    <div class="body">
+      <p class="desc">Your client writes on WhatsApp in the morning and replies to your email at night. Outreach puts it all in one thread, in order, so you always see the whole story before you answer.</p>
+      <p class="detail">WhatsApp and email today. Every new channel joins the same thread.</p>
+    </div>
+    <div class="viz-wrap">
+      <div class="tile" data-export="features_01_one-conversation_2x.png">
+        <div class="viz v1" role="img" aria-label="A WhatsApp notification and an email from Daniel Hart, settled as two messages in one Outreach thread.">
+          <div class="ncard c-mail">
+            <div class="nhead"><span class="app"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2" y="3.5" width="10" height="7.5" rx="1"/><path d="M2.5 4.2L7 7.6l4.5-3.4"/></svg></span>Mail<time>Tue 18:40</time></div>
+            <div class="nfrom">Daniel Hart</div>
+            <div class="nsub">Re: Our call on Monday</div>
+            <div class="nprev">Thanks for the call on Monday. I need to think about the price.</div>
+          </div>
+          <div class="ncard wa c-wa">
+            <div class="nhead"><span class="app"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3h9v6.2H6L3.5 11.5V9.2h-1z"/></svg></span>WhatsApp<time>Wed 09:12</time></div>
+            <div class="nfrom">Daniel Hart</div>
+            <div>Is paying in parts possible?</div>
+          </div>
+          <div class="thread surface">
+            <div class="thread-h"><b>Daniel Hart</b> <span>· Thinking about it</span></div>
+            <div class="msgs">
+              <div class="msg"><div class="meta">Tue 18:40</div><p>Thanks for the call on Monday. I need to think about the price.</p></div>
+              <div class="msg wa"><div class="meta">Wed 09:12</div><p>Is paying in parts possible?</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="feat flip" id="your-voice">
+    <div class="head">
+      <p class="eyebrow">Your voice</p>
+      <h2>Sounds like you. On a good day.</h2>
+    </div>
+    <div class="body">
+      <p class="desc">Outreach learns how you write from the messages you’ve already sent: your greeting, your length, your warmth. It knows your offer and the free times in your calendar. So the draft reads like you wrote it, on a day you had time.</p>
+      <p class="detail">Change a word, or nothing. You always press send.</p>
+    </div>
+    <div class="viz-wrap">
+      <div class="tile" data-export="features_02_sounds-like-you_2x.png">
+        <div class="viz v2" role="img" aria-label="Daniel asks if paying in parts is possible. Under it, a drafted reply offers three monthly payments and a call on Thursday at 10, a free slot in the calendar.">
+          <div class="msg wa them"><div class="meta">Daniel Hart · Wed 09:12</div><p>Is paying in parts possible?</p></div>
+          <div class="msg draft wa" id="v2draft"><p>Hi Daniel, yes, you can split it into three monthly payments. Shall I hold your place in the January group while you decide? I’m free <span class="hl" id="v2hl">Thursday at 10</span> if a quick call helps.</p></div>
+          <div class="acts" id="v2acts">
+            <span class="rc no"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
+            <span class="rc"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></svg></span>
+          </div>
+          <div class="chip" id="v2chip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Thu 10:00 <span>· free</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="feat" id="follow-ups">
+    <div class="head">
+      <p class="eyebrow">Follow-ups</p>
+      <h2>Nobody goes cold.</h2>
+    </div>
+    <div class="body">
+      <p class="desc">When a client goes quiet, Outreach knows what comes next and when, from the follow-up playbook you set for each stage. On the right day, the next message is waiting, written for that person.</p>
+      <p class="detail">One playbook per stage. Your steps, your timing.</p>
+    </div>
+    <div class="viz-wrap">
+      <div class="tile" data-export="features_03_nobody-goes-cold_2x.png">
+        <div class="viz v3" role="img" aria-label="Tom Becker's No reply playbook: the plan was sent 5 days ago, the check-in is due today and already drafted, the last nudge comes in 7 days.">
+          <div class="h">Tom Becker · Not answered · No reply playbook</div>
+          <ol class="steps">
+            <li class="step">
+              <span class="seg solid"></span>
+              <span class="dot done"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 5.2l1.8 1.8 3.8-4"/></svg></span>
+              <div class="t">Sent the plan <span>· 5 days ago</span></div>
+              <p class="quote">“Send me the plan, I’ll have a look.”</p>
+            </li>
+            <li class="step">
+              <span class="seg dash"></span>
+              <span class="dot now"></span>
+              <div class="t">Check in <span>·</span> <span class="due">due today</span></div>
+              <div class="msg draft wa"><p>Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</p></div>
+            </li>
+            <li class="step">
+              <span class="dot next"></span>
+              <div class="t">Last nudge <span>· in 7 days</span></div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="feat flip" id="it-learns">
+    <div class="head">
+      <p class="eyebrow">It learns</p>
+      <h2>Say it once. It remembers.</h2>
+    </div>
+    <div class="body">
+      <p class="desc">Not quite right? Type a plain note, like “shorter, warmer”, and the draft is rewritten. Then Outreach learns from it, and from every edit you make, so next time it’s right from the start.</p>
+      <p class="detail">See what it learned. Undo anything.</p>
+    </div>
+    <div class="viz-wrap">
+      <div class="tile" data-export="features_04_it-remembers_2x.png">
+        <div class="viz v4" role="img" aria-label="The note 'shorter, warmer' rewrites Tom's draft, and a What I learned card says no-reply follow-ups will be shorter and warmer from now on.">
+          <div class="composer surface"><div class="ctext"><span id="v4note" data-text="shorter, warmer">shorter, warmer</span><span class="caret"></span></div></div>
+          <div class="msg draft wa old"><p>Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</p></div>
+          <div class="msg draft wa new"><p>Hey Tom 🙂 still keen? Happy to answer anything.</p></div>
+          <div class="learned surface">
+            <div class="lh"><b>What I learned</b>From your note on Tom Becker</div>
+            <p class="note">No-reply follow-ups: shorter and warmer.</p>
+            <div class="links">Show change<span>·</span>Undo</div>
+            <span class="drawline"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="closing" id="closing">
+  <div class="tile" data-export="features_05_all-caught-up_2x.png">
+    <div class="viz v5" role="img" aria-label="The Requests list empties, leaving All caught up.">
+      <ul class="rows" aria-hidden="true">
+        <li class="row"><b>Daniel Hart</b><time>Wed</time><span class="p">Draft: Hi Daniel, yes, you can split it into three monthly payments.</span></li>
+        <li class="row"><b>Tom Becker</b><time>Sat</time><span class="p">Draft: Hi Tom, just checking in. Did you get a chance to look at the plan I sent?</span></li>
+        <li class="row"><b>Lukas Weber</b><time>Fri</time><span class="p">Draft: Great to hear. Does Tuesday at 17:00 work for the first session?</span></li>
+        <li class="row"><b>Adam Novak</b><time>Fri</time><span class="p">Draft: Hi Adam, thanks for reaching out. Happy to tell you more about the program.</span></li>
+      </ul>
+      <div class="caught"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="15"/><path d="M11.5 18.5l4.5 4.5 8.5-9"/></svg><b>All caught up.</b><span>No replies waiting.</span></div>
+    </div>
+  </div>
+  <h2>Your follow-ups, already written.</h2>
+  <div class="wordmark"><i></i>Outreach</div>
+</footer>
+
+<script>
+(function () {
+  var motion = document.documentElement.classList.contains('motion');
+
+  // Scale each 560 x 440 canvas to its tile.
+  var tiles = document.querySelectorAll('.tile');
+  function fit(t) { var v = t.querySelector('.viz'); v.style.setProperty('--k', t.clientWidth / 560); }
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(function (es) { es.forEach(function (e) { fit(e.target); }); });
+    tiles.forEach(function (t) { ro.observe(t); });
+  } else { tiles.forEach(fit); window.addEventListener('resize', function () { tiles.forEach(fit); }); }
+
+  // Feature 2: the buttons sit under the draft; the calendar chip floats level with "Thursday at 10".
+  function place() {
+    var d = document.getElementById('v2draft'), hl = document.getElementById('v2hl'),
+        chip = document.getElementById('v2chip'), acts = document.getElementById('v2acts');
+    acts.style.top = (d.offsetTop + d.offsetHeight + 12) + 'px';
+    var lineMid = d.offsetTop + d.clientTop + hl.offsetTop + hl.offsetHeight / 2;
+    chip.style.left = (d.offsetLeft + d.offsetWidth + 12) + 'px';
+    chip.style.top = Math.round(lineMid - chip.offsetHeight / 2) + 'px';
+  }
+  place();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+
+  // Hero: play the film only when motion is welcome; otherwise the poster stays.
+  var film = document.getElementById('film');
+  if (motion) {
+    film.preload = 'auto';
+    var p = film.play(); if (p && p.catch) p.catch(function () {});
+    requestAnimationFrame(function () { document.querySelector('.hero').classList.add('ready'); });
+  }
+
+  if (!motion || !('IntersectionObserver' in window)) {
+    document.documentElement.classList.remove('motion');
+    return;
+  }
+
+  // Feature 4: the note types in calmly, then the draft is rewritten.
+  function typeNote(v) {
+    var el = document.getElementById('v4note'), text = el.getAttribute('data-text'), i = 0;
+    el.textContent = '';
+    setTimeout(function step() {
+      i++; el.textContent = text.slice(0, i);
+      if (i < text.length) setTimeout(step, 1000 / 12);
+      else setTimeout(function () { v.classList.add('done'); }, 350);
+    }, 400);
+  }
+  document.getElementById('v4note').textContent = '';
+
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var el = e.target; io.unobserve(el);
+      el.classList.add('in');
+      if (el.classList.contains('v4')) typeNote(el);
+      if (el.classList.contains('v5')) document.getElementById('closing').classList.add('in');
+    });
+  }, { threshold: 0.45 });
+  document.querySelectorAll('.viz').forEach(function (v) { io.observe(v); });
+})();
+</script>
+</body>
+</html>

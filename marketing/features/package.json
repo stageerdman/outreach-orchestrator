@@ -1,0 +1,13 @@
+{
+  "name": "outreach-features-page",
+  "private": true,
+  "type": "commonjs",
+  "description": "Exports the features page visuals as 2x PNGs and the hero poster.",
+  "scripts": {
+    "export": "node export.js",
+    "check": "node export.js --check"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
