@@ -1,0 +1,13 @@
+{
+  "name": "outreach-prototype",
+  "private": true,
+  "type": "commonjs",
+  "description": "Builds the single-file clickable prototype of the Outreach UI on dummy data",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js && node check.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

@@ -85,6 +85,9 @@ const DEMO = {
     },
   ],
 
+  // Drafts already waiting when the page opens (the others are written on ✨).
+  readyDrafts: ['tom'],
+
   // GET /api/templates ({{ NAME }} and {{gender:m|f}} placeholders work as in the app)
   templates: [
     { id: 't-split', name: 'Paying in parts', subject: 'Paying in parts', bodyHtml: '<p>Hi {{ NAME }},</p><p>yes, you can split it into three monthly payments. Shall I hold your place in the next group while you decide?</p><p>Anna</p>', updatedAt: M(9 * D) },
