@@ -725,7 +725,7 @@ const DEMO = {
     },
     {
       id: 'lukas', name: 'Lukas Weber', company: '', emails: ['lukas.weber@example.com'], phones: ['+420775100203'],
-      stage: STAGE(4), queue: { group: 'To be booked', color: 'B' }, task: { kind: 'call', dueAt: M(5 * H) },
+      stage: STAGE(4), queue: { group: 'To be booked', color: 'A' }, task: { kind: 'call', dueAt: M(5 * H) },
       history: [
         { channel: 'whatsapp', at: T(2, '12:15'), fromMe: true, text: 'Hi Lukas, welcome aboard! When would you like your first session?' },
         { channel: 'whatsapp', at: T(1, '18:30'), fromMe: false, text: 'Thanks! Weekdays after 5 pm work best for me.' },
@@ -747,7 +747,7 @@ const DEMO = {
     },
     {
       id: 'chris', name: 'Chris Moll', company: '', emails: ['chris.moll@example.com'], phones: ['+420775100205'],
-      stage: STAGE(3), queue: { group: 'To be booked', color: 'B' }, task: { kind: 'confirm', dueAt: M(30) },
+      stage: STAGE(3), queue: { group: 'To be booked', color: 'A' }, task: { kind: 'confirm', dueAt: M(30) },
       history: [
         { channel: 'whatsapp', at: T(3, '09:30'), fromMe: true, text: 'Hi Chris, see you tomorrow at 18:00 for our intro call!' },
         { channel: 'whatsapp', at: T(2, '18:05'), fromMe: true, text: "Hi Chris, I'm on the call now. Did something come up?" },
@@ -775,14 +775,27 @@ const DEMO = {
 
   // GET /api/templates ({{ NAME }} and {{gender:m|f}} placeholders work as in the app)
   templates: [
-    { id: 't-split', name: 'Paying in parts', subject: 'Paying in parts', bodyHtml: '<p>Hi {{ NAME }},</p><p>yes, you can split it into three monthly payments. Shall I hold your place in the next group while you decide?</p><p>Anna</p>', updatedAt: M(9 * D) },
-    { id: 't-nudge', name: 'Gentle nudge', subject: 'Re: our call', bodyHtml: '<p>Hi {{ NAME }},</p><p>just checking in. Did you get a chance to look at the plan I sent? Happy to answer anything.</p><p>Anna</p>', updatedAt: M(12 * D) },
-    { id: 't-book', name: 'Book the first session', subject: 'Your first session', bodyHtml: '<p>Hi {{ NAME }},</p><p>great to have you {{gender:on board|on board}}! Does {{ DAY }} at {{ TIME }} work for the first session?</p>', updatedAt: M(20 * D) },
-    { id: 't-welcome', name: 'Welcome to the group', subject: 'Welcome to the January group', bodyHtml: '<p>Hi {{ NAME }},</p><p>welcome to the January group! Here is what happens next:</p><ul><li>a short intake form</li><li>your first call</li><li>the WhatsApp group</li></ul><p>Anna</p>', updatedAt: M(30 * D) },
+    // Bodies are stored the way the app's editor saves them: one <div> per line, <div><br></div> for a blank line.
+    // WhatsApp templates have no subject, so the list shows the name only (as in the app).
+    { id: 't-split', name: 'Paying in parts', subject: '', bodyHtml: '<div>Hi {{ NAME }}, yes, you can split it into three monthly payments. Shall I hold your place in the next group while you decide?</div>', createdAt: M(40 * D), updatedAt: M(9 * D) },
+    { id: 't-nudge', name: 'Gentle nudge', subject: 'Re: our call', bodyHtml: '<div>Hi {{ NAME }},</div><div><br></div><div>just checking in. Did you get a chance to look at the plan I sent? Happy to answer anything.</div><div><br></div><div>Anna</div>', createdAt: M(40 * D), updatedAt: M(12 * D) },
+    { id: 't-book', name: 'Book the first session', subject: '', bodyHtml: '<div>Great to have you {{gender:on board|on board}}! Does {{ DAY }} at {{ TIME }} work for the first session?</div>', createdAt: M(40 * D), updatedAt: M(20 * D) },
+    { id: 't-welcome', name: 'Welcome to the group', subject: 'Welcome to the January group', bodyHtml: '<div>Hi {{ NAME }},</div><div><br></div><div>welcome to the January group! Here is what happens next:</div><ul><li>a short intake form</li><li>your first call</li><li>the WhatsApp group</li></ul><div>Anna</div>', createdAt: M(40 * D), updatedAt: M(30 * D) },
   ],
 
   // GET /api/playbooks
   playbooks: [
+    // No stages: the app lists it under "Any stage", first.
+    {
+      id: 'pb-universal', name: 'No reply (universal)', situation: 'no-reply', stages: [],
+      goal: 'Get any reply from someone who went quiet, whatever their stage.',
+      steps: [
+        { id: 's1', channel: 'whatsapp', waitDays: 3, ask: 'A short, friendly check-in', why: 'Most people simply missed the last message.', templateIds: [] },
+        { id: 's2', channel: 'email', waitDays: 7, ask: 'Leave the choice to them, no pressure', why: 'An easy way out often brings an honest answer.', templateIds: ['t-nudge'] },
+      ],
+      responses: [{ id: 'r1', when: 'They say now is not a good time', approach: 'Ask when to check back, then leave it.', templateIds: [] }],
+      lessons: [],
+    },
     {
       id: 'pb-thinking', name: 'Thinking it over', situation: 'conversation', stages: ['Thinking about it'],
       goal: 'Answer the open question and get a yes or a call booked.',
@@ -838,7 +851,7 @@ const DEMO = {
   // GET /api/personal (You)
   personal: {
     portrait: {
-      identity: 'A warm, direct coach who keeps messages short and always offers a next step.',
+      identity: "I'm a warm, direct coach for people who want to get fit and stay that way. I find out what they really want and whether it matters to them now before I offer the program, and I'd rather get a clear no than chase a maybe.",
       models: [{ id: 'm1', name: 'One next step', headline: 'Every message ends with one clear next step', line: 'A question they can answer in a word, or a time for a call.', apply: 'Follow-ups and replies', limits: 'Not for a thank-you after payment.', evidence: [{ quote: "Shall I hold your place while you decide?", label: 'to Daniel Hart' }] }],
       heuristics: [{ id: 'h1', headline: 'Price questions get numbers', when: 'Someone asks what it costs', then: 'Give the full price and the three-payment option in the same message.', case: 'Tom Becker' }],
       values: [{ id: 'v1', text: 'No pressure: one gentle nudge is enough.' }, { id: 'v2', text: 'Be concrete: dates, times, amounts.' }],
@@ -848,8 +861,10 @@ const DEMO = {
       limits: [],
     },
     questions: [
-      { id: 'q1', at: M(5 * H), status: 'open', ask: 'When someone asks about paying in parts, do you always offer three payments, or does it depend?', case: 'Daniel asked twice whether he could pay in parts. You offered three monthly payments and to hold his place in the January group.', options: ['Always three', 'It depends on the person', 'Ask me each time'], why: 'You offered three payments twice this week.' },
-      { id: 'q2', at: M(2 * D), status: 'answered', ask: 'Do you follow up on a no-show the same day?', options: ['Same day', 'Next day'], answer: 'Same day', closedAt: M(2 * D - 30) },
+      { id: 'q1', at: M(5 * H), status: 'open', ask: 'When someone asks about paying in parts, do you always offer three payments, or does it depend?', case: 'Daniel asked twice whether he could pay in parts. You offered three monthly payments and to hold his place in the January group.', options: ['Always three', 'It depends on the person', 'Ask me each time', 'No fixed rule, I go by feel'], why: 'You offered three payments twice this week.' },
+      { id: 'q3', at: M(5 * H), status: 'open', ask: 'When someone says they need to talk to their partner first, what do you do next?', case: 'Chris said he would ask his wife before joining. You waited three days, then asked if a short call for both of them would help.', options: ['Wait for them to come back', 'Offer a call for both', 'Ask what the partner is worried about', 'No fixed rule, I go by feel'], why: 'You handled this two different ways this month.' },
+      { id: 'q4', at: M(5 * H), status: 'open', ask: "When someone hasn't answered you at all, how many times do you write before you stop?", case: 'Tom has not replied to two messages since your call on Monday.', options: ['Once more, then stop', 'Twice more', 'Until they say no', 'No fixed rule, I go by feel'], why: 'Your follow-ups after silence vary from one to four.' },
+      { id: 'q2', at: M(2 * D), status: 'answered', ask: 'Do you follow up on a no-show the same day?', options: ['Same day', 'Next day'], answer: { option: 'Same day', text: '', at: M(2 * D - 30) } },
     ],
     notes: [{ text: 'I never offer discounts by message.', at: M(6 * D), source: 'user' }],
     facts: [{ id: 'f1', text: 'The January group starts on 12 January.', status: 'active' }, { id: 'f2', text: 'The program costs 1,200 € or three payments of 400 €.', status: 'active' }],
@@ -1130,7 +1145,7 @@ const DEMO = {
   on('GET', '/api/personal', () => ({ mind: mind(), facts: S.personal.facts, fidelity: [{ week: week(0), decided: 14, asIs: 9 }, { week: week(1), decided: 21, asIs: 11 }] }));
   on('POST', '/api/mind/questions/:id/(answer|skip)', (b, id, what) => {
     const q = S.personal.questions.find((x) => x.id === id);
-    Object.assign(q, { status: what === 'skip' ? 'skipped' : 'answered', answer: [b.option, b.text].filter(Boolean).join(' — '), closedAt: now() });
+    Object.assign(q, { status: what === 'skip' ? 'skipped' : 'answered', ...(what === 'skip' ? { closedAt: now() } : { answer: { option: b.option || '', text: b.text || '', at: now() } }) });
     return mind();
   });
   on('POST', '/api/mind/notes', (b) => { S.personal.notes.push({ text: b.text, at: now(), source: 'user' }); later(200, () => emit('personal')); return {}; });

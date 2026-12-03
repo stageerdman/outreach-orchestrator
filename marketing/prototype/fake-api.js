@@ -238,7 +238,7 @@
   on('GET', '/api/personal', () => ({ mind: mind(), facts: S.personal.facts, fidelity: [{ week: week(0), decided: 14, asIs: 9 }, { week: week(1), decided: 21, asIs: 11 }] }));
   on('POST', '/api/mind/questions/:id/(answer|skip)', (b, id, what) => {
     const q = S.personal.questions.find((x) => x.id === id);
-    Object.assign(q, { status: what === 'skip' ? 'skipped' : 'answered', answer: [b.option, b.text].filter(Boolean).join(' — '), closedAt: now() });
+    Object.assign(q, { status: what === 'skip' ? 'skipped' : 'answered', ...(what === 'skip' ? { closedAt: now() } : { answer: { option: b.option || '', text: b.text || '', at: now() } }) });
     return mind();
   });
   on('POST', '/api/mind/notes', (b) => { S.personal.notes.push({ text: b.text, at: now(), source: 'user' }); later(200, () => emit('personal')); return {}; });
