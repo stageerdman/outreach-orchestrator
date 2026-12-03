@@ -105,7 +105,7 @@
   .rc { display: grid; place-items: center; border-radius: 50%; color: var(--panel); width: var(--hit); height: var(--hit); background: var(--ok); }
   .rc.no { width: var(--icon); height: var(--icon); background: var(--err); }
   .rc svg { width: var(--fs); height: var(--fs); } .rc.no svg { width: var(--fs-sm); height: var(--fs-sm); }
-  .sentcopy { position: absolute; right: 0; top: 0; }
+  .scene { border-radius: 4px; }
   .shimmer { position: absolute; inset: -2px -4px; border-radius: 4px; pointer-events: none;
     background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,.0) 35%, rgba(255,255,255,.85) 50%, rgba(255,255,255,0) 65%, transparent 100%);
     background-size: 220% 100%; }
@@ -171,7 +171,6 @@
   #wa .wsend { width: 42px; height: 42px; border-radius: 50%; background: var(--wa); color: #fff; display: grid; place-items: center; }
   #wa .wsend svg { width: 20px; height: 20px; }
 
-  #topfade { position: absolute; left: 0; right: 0; top: 0; height: 250px; background: linear-gradient(var(--bg) 0, var(--bg) 150px, color-mix(in srgb, var(--bg) 0%, transparent) 250px); }
   #caption { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font: 600 60px/1.2 -apple-system, system-ui, sans-serif; letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
   #dip { position: absolute; inset: 0; background: var(--bg); }
   #later { position: absolute; left: 0; right: 0; top: 520px; text-align: center; color: var(--muted); font-size: 28px; }
@@ -230,11 +229,6 @@
                               <span class="rc no"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
                               <span class="rc" id="d-send"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></svg></span></span></div>
                           </div>
-                          <div class="msg email sentcopy" id="d-sent" style="width:100%; background: var(--me)">
-                            <div class="meta">You · 10:02</div>
-                            <div class="subject">Re: Our call on Monday</div>
-                            <div class="body">Hi Daniel, yes, you can split it into three monthly payments. Shall I hold your place in the January group while you decide? I'm free Friday at 9 if a quick call helps.</div>
-                          </div>
                         </div>
                       </li>
                     </ul>
@@ -266,7 +260,7 @@
                       </li>
                     </ul>
                   </div>
-                  <div class="composer"><div class="cline"><div class="ctext" id="t-comp"><span class="ph" id="t-ph">Note for a new version (optional) · Enter</span><span id="t-typed"></span><span class="caret" id="t-caret"></span></div>
+                  <div class="composer"><div class="cline"><div class="ctext" id="t-comp"><span id="t-typed"></span><span class="caret" id="t-caret"></span><span class="ph" id="t-ph">Note for a new version (optional) · Enter</span></div>
                     <span class="ib"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6zM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span></div></div>
                   <div class="cplast">Discuss the draft with the AI…</div>
                 </div>
@@ -325,7 +319,6 @@
     <div class="winput"><span class="wfield" id="wa-field">Hey Tom 🙂 still keen? Happy to answer anything.</span>
       <span class="wsend" id="wa-send"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4.5M5 9.2l5-5 5 5"/></svg></span></div>
   </div>
-  <div id="topfade"></div>
   <div id="caption"></div>
   <div id="dip"></div>
   <div id="later">A few minutes later</div>
@@ -434,30 +427,48 @@ function measureAnchors() {
   ANCH.tdraft = lc($('#t-draft'));
   ANCH.tcomp = (() => { const a = $('#t-draft').getBoundingClientRect(), b = $('#t-comp').getBoundingClientRect(); return [((a.left + a.right) / 2 - WX) / K, ((a.top + b.bottom) / 2 - WY) / K]; })();
   ANCH.learn = lc($('#l-new'), 0.5, 1);
+  // lowest logical y that must stay in frame for each push-in
+  const lb = (el) => (el.getBoundingClientRect().bottom - WY) / K;
+  ANCH.bubblesB = lb($('#b5')) + 16; ANCH.ddraftB = lb($('#d-draft')) + 20;
+  ANCH.tcompB = lb($('#t-comp')) + 16; ANCH.learnB = lb($('#l-new').nextElementSibling) + 16;
   // draft body heights for the S8 crossfade
   ANCH.hOld = $('#t-old').offsetHeight; ANCH.hNew = $('#t-new').offsetHeight;
 }
+// One window frame in every shot: the title bar always sits just under the caption. A push-in scales the
+// window from its top edge and slides it sideways to centre the subject; only the bottom and sides crop.
+const CAP_GAP = 176;                       // window top when pushed in (caption ends at ~138 px)
+const winTop = (Z) => WY - (WY - CAP_GAP) * clamp((Z - 1) / 0.2);
+// Scale a push-in range down if needed so the subject's bottom (logical y) stays in frame.
+function fit(z, zMax, bottom) {
+  const lim = (1064 - CAP_GAP) / (bottom * K);
+  return zMax <= lim ? z : 1 + (z - 1) * (lim - 1) / (zMax - 1);
+}
 function camera(t) {
-  // returns { Z, F }
-  if (t < 1800) return { Z: 1.48, F: ANCH.bubbles };
-  if (t < 4200) return { Z: lerp(1.48, 1.45, (t - 1800) / 2400), F: ANCH.bubbles };
+  // returns { Z, F } — F is the logical point kept near the horizontal centre
+  const B = ANCH.bubblesB;
+  if (t < 1800) return { Z: fit(1.48, 1.48, B), F: ANCH.bubbles };
+  if (t < 4200) return { Z: fit(lerp(1.48, 1.45, (t - 1800) / 2400), 1.48, B), F: ANCH.bubbles };
   if (t < 6800) {
     const s = seg(t, 4200, 5900), m0 = -0.03 / 2400 * 1700;
-    const z = t < 5900 ? hermite(1.45, 1.0, m0, -0.00, s) : 1.0 - 0.01 * seg(t, 5900, 6800);
-    return { Z: t < 5900 ? z : z, F: ANCH.bubbles };
+    const z = t < 5900 ? fit(hermite(1.45, 1.0, m0, -0.00, s), 1.48, B) : 1.0 - 0.01 * seg(t, 5900, 6800);
+    return { Z: z, F: ANCH.bubbles };
   }
-  if (t < 12800) return { Z: lerp(1.27, 1.34, ease(seg(t, 6800, 12800))), F: ANCH.ddraft };
+  if (t < 12800) return { Z: fit(lerp(1.27, 1.34, ease(seg(t, 6800, 12800))), 1.34, ANCH.ddraftB), F: ANCH.ddraft };
   if (t < 14400) return { Z: 1.0, F: ANCH.ddraft };
   if (t < 17200) return { Z: lerp(1.0, 1.04, ease(seg(t, 14400, 17200))), F: ANCH.tdraft };
-  if (t < 20200) return { Z: lerp(1.27, 1.32, ease(seg(t, 17200, 20200))), F: ANCH.tcomp };
+  if (t < 20200) return { Z: fit(lerp(1.27, 1.32, ease(seg(t, 17200, 20200))), 1.32, ANCH.tcompB), F: ANCH.tcomp };
   if (t < 22200) return { Z: 1.0, F: ANCH.tdraft };
-  if (t < 25200) return { Z: lerp(1.2, 1.25, ease(seg(t, 22900, 25200))), F: ANCH.learn };
+  if (t < 25200) return { Z: fit(lerp(1.2, 1.25, ease(seg(t, 22900, 25200))), 1.25, ANCH.learnB), F: ANCH.learn };
   return { Z: 1.0, F: ANCH.bubbles };
 }
 function applyCamera(cam) {
-  const [sx, sy] = toScreen(cam.F[0], cam.F[1]);
-  stage.style.transformOrigin = `${sx}px ${sy}px`;
-  stage.style.transform = `scale(${cam.Z})`;
+  const Z = cam.Z, W = 1180 * K * Z;
+  let left;
+  if (Z <= 1) left = (1920 - W) / 2;
+  else left = clamp(960 - (WX + cam.F[0] * K) * Z + WX * Z, 1920 - WX - W, WX);
+  const tx = left - WX * Z, ty = winTop(Z) - WY * Z;
+  stage.style.transformOrigin = '0 0';
+  stage.style.transform = `translate(${tx}px, ${ty}px) scale(${Z})`;
 }
 
 // ---- Captions ----
@@ -489,7 +500,8 @@ function applyCaption(t) {
 const rectOf = (sel) => document.querySelector(sel).getBoundingClientRect();
 const at = (sel, dx = 0.5, dy = 0.5, ox = 0, oy = 0) => () => { const r = rectOf(sel); return [r.left + r.width * dx + ox, r.top + r.height * dy + oy]; };
 const P = [ // [arrive time, target, leave time]
-  [4300, at('#row-daniel', 0.62, 0.62), 7000],
+  [4400, at('#clist', 0.62, 0.86), 6150],
+  [6740, at('#row-daniel', 0.62, 0.62), 7000],
   [8000, at('#d-draft', 0, 0.62, -46, 0), 10480],
   [10880, at('#d-word', 0.3, 0.6), 11200],
   [11560, at('#d-word', 0.45, 1, -18, 34), 12820],
@@ -501,7 +513,7 @@ const P = [ // [arrive time, target, leave time]
   [20600, at('#t-send', 0.5, 0.55), 20950],
   [21550, at('#wa-send', 0.5, 0.55), 30000],
 ];
-const CLICKS = [10900, 11000, 13300, 14800, 17660, 20640, 21600];
+const CLICKS = [6800, 10900, 11000, 13300, 14800, 17660, 20640, 21600];
 function pointerPos(t) {
   let i = 0; while (i < P.length - 1 && t >= P[i][2]) i++;
   const [arr, tgt] = P[i];
@@ -540,9 +552,15 @@ function render(tIn) {
 
   // Which chat is open; list state
   const final = t >= 25350; // S11's Requests list: Daniel and Tom are done
+  // S2: the merged thread is Daniel's. S3: it eases away to "Pick a chat." (list only) while the camera pulls back;
+  // the S4 cut selects Daniel's row and opens his chat.
+  const s3 = t >= 4200 && t < 6800, close = sine(seg(t, 4250, 4650));
   const conv = final ? 'none' : t < 14800 ? 'daniel' : 'tom';
-  for (const id of ['none', 'daniel', 'tom']) $('#conv-' + id).style.visibility = conv === id ? 'visible' : 'hidden';
-  row('daniel').querySelector('.selb').style.opacity = !final && t < 14800 ? 1 : 0;
+  for (const id of ['none', 'daniel', 'tom']) {
+    const o = s3 ? (id === 'daniel' ? 1 - close : id === 'none' ? close : 0) : conv === id ? 1 : 0;
+    fade($('#conv-' + id), o);
+  }
+  row('daniel').querySelector('.selb').style.opacity = final || t >= 14800 ? 0 : s3 ? 1 - close : 1;
   row('tom').querySelector('.selb').style.opacity = !final && t >= 14800 ? 1 : 0;
   setRowSent('daniel', t >= 13450 && !final); setRowSent('tom', t >= 21700 && !final);
   const sentCount = (t >= 13450 ? 1 : 0) + (t >= 21700 ? 1 : 0);
@@ -558,16 +576,23 @@ function render(tIn) {
   $('#caught').style.opacity = cg; $('#caught').style.transform = `translateY(${(1 - cg) * 8}px)`;
 
   // Daniel's draft: waiting (fades in), the scenario line brightens, edit, send
-  const dd = $('#d-draft'), dsent = $('#d-sent'), dscene = $('#d-scene');
-  const dIn = sine(seg(t, 4800, 5050));
-  const sendP = seg(t, 13380, 13680);
-  dd.style.opacity = dIn * (1 - sendP);
+  // S4 cut: the chat opens and the draft fades in (250 ms); the scenario line takes an accent tint that fades back.
+  // S6: one card changes in place (dashed gray → sent tint, text still), then settles 2.5 px. Never two copies.
+  const dd = $('#d-draft'), dscene = $('#d-scene');
+  const dIn = sine(seg(t, 6800, 7050));
+  const sendP = sine(seg(t, 13380, 13630));
+  dd.style.opacity = dIn;
   dscene.style.opacity = dIn * (1 - sendP);
-  const br = sine(seg(t, 7400, 8200));
-  dscene.style.color = `color-mix(in srgb, var(--text) ${Math.round(br * 100)}%, var(--muted))`;
-  const settle = ease(seg(t, 13380, 13900));
-  dsent.style.opacity = sendP;
-  dsent.style.transform = `translateY(${(1 - settle) * 4}px) scale(${0.985 + 0.015 * settle})`;
+  const br = sine(seg(t, 7150, 7550)) * (1 - sine(seg(t, 8700, 9600)));
+  dscene.style.color = `color-mix(in srgb, var(--accent) ${Math.round(br * 100)}%, var(--muted))`;
+  const sceneBg = `color-mix(in srgb, var(--accent) ${(br * 9).toFixed(2)}%, transparent)`;
+  dscene.style.background = sceneBg; dscene.style.boxShadow = `0 0 0 4px ${sceneBg}`;
+  dd.style.background = `color-mix(in srgb, var(--me) ${(sendP * 100).toFixed(1)}%, var(--draft))`;
+  const edge = `color-mix(in srgb, var(--line) ${(sendP * 100).toFixed(1)}%, var(--muted))`;
+  dd.style.borderTopColor = dd.style.borderRightColor = dd.style.borderBottomColor = edge;
+  dd.style.borderStyle = sendP < 0.5 ? 'dashed' : 'solid';
+  dd.querySelector('.dbtns').style.opacity = 1 - sendP;
+  dd.style.transform = `translateY(${-2.5 * Math.sin(Math.PI * seg(t, 13600, 14050))}px)`;
   // in-place edit of "Thursday at 10"
   const word = $('#d-word'), editing = t >= 10900 && t < 13380;
   $('#d-edit').classList.toggle('focus', editing);
@@ -585,8 +610,9 @@ function render(tIn) {
   if (word.innerHTML !== wordHtml) word.innerHTML = wordHtml;
   word.style.background = hl ? 'color-mix(in srgb, var(--accent) 24%, transparent)' : 'transparent';
   const edited = sine(seg(t, 12350, 12600));
-  const ds = $('#d-status'); if (ds.textContent !== 'edited by you') ds.textContent = 'edited by you';
-  ds.style.opacity = edited;
+  const ds = $('#d-status'), dsText = t < 13500 ? 'edited by you' : 'You · 10:02';
+  if (ds.textContent !== dsText) ds.textContent = dsText;
+  ds.style.opacity = t < 13500 ? edited * (1 - seg(t, 13380, 13500)) : sine(seg(t, 13500, 13700));
 
   // Tom's draft: note in the composer, Drafting…, new version
   const NOTE = 'shorter, warmer', N0 = 17850, NCPS = 12;
@@ -596,8 +622,9 @@ function render(tIn) {
   $('#t-comp').classList.toggle('focus', compFocus);
   $('#t-ph').style.display = typed ? 'none' : '';
   const typingNote = t < N0 + NOTE.length / NCPS * 1000 + 200;
-  $('#t-caret').style.display = compFocus && (typingNote || Math.floor(t / 530) % 2 === 0) ? '' : 'none';
-  $('#t-caret').style.marginLeft = typed ? '0' : '-1px';
+  // the caret sits before the placeholder, so an empty field shows it at the start (also after Enter clears it);
+  // it takes no width (margins in .caret), so nothing shifts when it blinks
+  $('#t-caret').style.visibility = compFocus && (typingNote || Math.floor(t / 530) % 2 === 0) ? 'visible' : 'hidden';
   const drafting = t >= 19150 && t < 19780;
   const xf = sine(seg(t, 19780, 20030));
   $('#t-old').style.opacity = t < 19150 ? 1 : drafting ? 0.3 * (1 - seg(t, 19150, 19400)) : 0;
@@ -614,10 +641,12 @@ function render(tIn) {
 
   // WhatsApp hand-off (S9)
   const wa = $('#wa');
-  const wIn = ease(seg(t, 20720, 21250)), wOut = t >= 22050 ? seg(t, 22050, 22200) : 0;
-  const wv = t >= 20720 && t < 22200 ? wIn * (1 - wOut) : 0;
-  fade(wa, wv);
-  wa.style.left = (1400 + (1 - wIn) * 90) + 'px'; wa.style.top = '300px';
+  // fully opaque the whole time: it slides in from beyond the right edge; only its shadow fades in.
+  // It stays until the dip to --bg has covered the frame.
+  const wIn = ease(seg(t, 20720, 21250));
+  fade(wa, t >= 20720 && t < 22350 ? 1 : 0);
+  wa.style.left = (1400 + (1 - wIn) * 560) + 'px'; wa.style.top = '300px';
+  wa.style.boxShadow = `0 0 0 1px rgba(0,0,0,${0.07 * wIn}), 0 28px 70px rgba(30,40,30,${0.22 * wIn}), 0 4px 14px rgba(30,40,30,${0.08 * wIn})`;
   const sentP = ease(seg(t, 21650, 21900));
   $('#wa-sent').style.display = t >= 21650 ? '' : 'none';
   $('#wa-sent').style.opacity = sentP; $('#wa-sent').style.transform = `translateY(${(1 - sentP) * 10}px)`;
@@ -664,7 +693,6 @@ function render(tIn) {
   const eo = t >= 26650 ? eIn * (1 - eOut) : 0;
   fade($('#endcard'), eo); $('#endcard').style.transform = `translateY(${(1 - eIn) * 8}px)`;
 
-  $('#topfade').style.opacity = clamp((cam.Z - 1) / 0.12) * wo;
   applyCaption(t);
   applyPointer(t);
 }
