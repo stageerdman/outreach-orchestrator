@@ -58,3 +58,12 @@ The one message the audience must remember:
 - 2026-12-03: phase 1 done. `storyboard.md` has 11 shots, 28.2 s, with
   captions, timings, proofs, cast, the motion system and the honesty rules.
   Decisions are in `wiki.md`. Next: phase 2, scenes as code (Shutter).
+- 2026-12-03: phase 2 done (Shutter). `marketing/loop-video/scene.html`
+  holds all 11 shots on one timeline, driven by `render(t)` and built from
+  the app's own tokens and sample data. Stills checked at the hard moments
+  (S2 morph, Tom's draft card, S11 list clear).
+- 2026-12-03: phase 3 done (Shutter). `marketing/loop-video/outreach-loop.mov`:
+  28.2 s, 1920×1080, 60 fps, H.264 CRF 12, 13.6 MB. Frames pulled from the
+  file checked, and the last frame eases back into the first, so the loop
+  seam is clean. How to re-render: `marketing/loop-video/README.md`.
+  Next: phase 4, review (Steve).
