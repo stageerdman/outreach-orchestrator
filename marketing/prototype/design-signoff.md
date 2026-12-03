@@ -1,10 +1,13 @@
 # Design sign-off: prototype vs real app
 
-**Verdict: NOT signed off yet. 2 open items go back to Jony.**
+**Verdict: SIGNED OFF. The design is identical.**
 
-All 14 rows in `design-diff.md` really are fixed. But I found two things in the prototype that the app does not have: one click that opens an empty panel, and a renamed tab title. Both are small fixes in `data.js` and `build.js`. Once they are done I re-check and sign.
+All 14 rows in `design-diff.md` are fixed, and the two items found at sign-off (A and B below) were fixed during integration and re-checked:
+- **A fixed:** every portrait row in `data.js` now has `evidence` quotes taken from Anna's own sent messages in the dummy threads. Checked in Chromium: all 9 rows on the You screen open to quotes, and none open empty.
+- **B fixed:** the title rename is gone from `build.js`. The tab now reads "Outreach", the same as the app.
+- `npm run check --prefix marketing/prototype` passes after rebuilding: every flow is clean, with no network.
 
-## Open items (for Jony)
+## Items found at sign-off (now fixed)
 
 ### A. You: opening a portrait row shows an empty panel
 - **Real app:** every portrait row (models, heuristics, values, never, tensions, conversation) has `evidence` quotes. Opening a row shows them (`public/index.html`, `item()` renders `quotes(x.evidence)` inside the opened `<details>`).

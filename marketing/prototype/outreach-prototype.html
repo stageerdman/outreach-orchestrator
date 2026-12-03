@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outreach — prototype</title>
+<title>Outreach</title>
 <style>
   :root {
     --bg: #f7f7f5; --panel: #fff; --text: #1d1d1b; --muted: #6b6a65; --line: #e6e5e0;
@@ -854,11 +854,11 @@ const DEMO = {
     portrait: {
       identity: "I'm a warm, direct coach for people who want to get fit and stay that way. I find out what they really want and whether it matters to them now before I offer the program, and I'd rather get a clear no than chase a maybe.",
       models: [{ id: 'm1', name: 'One next step', headline: 'Every message ends with one clear next step', line: 'A question they can answer in a word, or a time for a call.', apply: 'Follow-ups and replies', limits: 'Not for a thank-you after payment.', evidence: [{ quote: "Shall I hold your place while you decide?", label: 'to Daniel Hart' }] }],
-      heuristics: [{ id: 'h1', headline: 'Price questions get numbers', when: 'Someone asks what it costs', then: 'Give the full price and the three-payment option in the same message.', case: 'Tom Becker' }],
-      values: [{ id: 'v1', text: 'No pressure: one gentle nudge is enough.' }, { id: 'v2', text: 'Be concrete: dates, times, amounts.' }],
-      never: [{ id: 'n1', headline: 'No discounts in writing', text: 'Prices are discussed on a call, never discounted by message.' }],
-      tensions: [{ id: 'x1', between: 'Warm vs. brief', text: 'Warm on WhatsApp, but never more than three sentences.' }],
-      conversation: [{ id: 'c1', lens: 'Opening', headline: 'First names and a smile', text: 'Hi + first name; an emoji only on WhatsApp.' }],
+      heuristics: [{ id: 'h1', headline: 'Price questions get numbers', when: 'Someone asks what it costs', then: 'Give the full price and the three-payment option in the same message.', case: 'Tom Becker', evidence: [{ quote: 'It comes to 1,200 € (or three payments of 400 €).', label: 'to Tom Becker' }] }],
+      values: [{ id: 'v1', text: 'No pressure: one gentle nudge is enough.', evidence: [{ quote: 'Did you get a chance to look at the plan I sent? Happy to answer anything.', label: 'to Tom Becker' }] }, { id: 'v2', text: 'Be concrete: dates, times, amounts.', evidence: [{ quote: 'The next group starts on 12 January.', label: 'to Daniel Hart' }, { quote: 'Here are the details for your first installment of 400 €.', label: 'to Petr Sova' }] }],
+      never: [{ id: 'n1', headline: 'No discounts in writing', text: 'Prices are discussed on a call, never discounted by message.', evidence: [{ quote: 'Happy to send you the plan.', label: 'to Tom Becker' }] }],
+      tensions: [{ id: 'x1', between: 'Warm vs. brief', text: 'Warm on WhatsApp, but never more than three sentences.', evidence: [{ quote: 'Hi Chris, see you tomorrow at 18:00 for our intro call!', label: 'to Chris Moll' }] }],
+      conversation: [{ id: 'c1', lens: 'Opening', headline: 'First names and a smile', text: 'Hi + first name; an emoji only on WhatsApp.', evidence: [{ quote: 'Hi Lukas, welcome aboard! When would you like your first session?', label: 'to Lukas Weber' }] }],
       limits: [],
     },
     questions: [

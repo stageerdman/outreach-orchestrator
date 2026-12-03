@@ -38,7 +38,6 @@ for (const name of ['MODELS', 'DRAFT_PROMPT', 'STYLE_PROMPT', 'COACH_PROMPT', 'B
 }
 const backend = `<script>\nconst APP_SETTINGS = ${JSON.stringify(APP_SETTINGS).replace(/</g, '\\u003c')};\n${here('data.js')}\n${here('fake-api.js')}\n</script>\n`;
 html = html.replace(MODULE, () => backend + MODULE);
-html = html.replace('<title>Outreach</title>', '<title>Outreach — prototype</title>');
 
 const parts = html.split(/<script[^>]*>/).slice(1).map((s) => s.split('</script>')[0]);
 if (parts.some((s) => /<\/script/i.test(s))) throw new Error('inlined code contains </script>');

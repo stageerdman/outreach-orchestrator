@@ -6,6 +6,7 @@ adopted: 2026-11-11
 claude_md_generated: 2026-11-11
 modules: [WORKFLOW, STRUCTURE, CODING, UX]
 secrets: [RESULTSON_PASSWORD, IMAP_PASS]
+run: npm start
 ---
 
 # Outreach Orchestrator
