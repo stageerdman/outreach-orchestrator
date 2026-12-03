@@ -1,0 +1,14 @@
+{
+  "name": "outreach-loop-video",
+  "private": true,
+  "type": "module",
+  "description": "Renders the Outreach loop video from scene.html, frame by frame",
+  "scripts": {
+    "render": "node render.js",
+    "still": "node render.js --still"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright": "^1.49.0"
+  }
+}
