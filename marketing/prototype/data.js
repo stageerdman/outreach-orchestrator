@@ -17,7 +17,7 @@ const DEMO = {
   people: [
     {
       id: 'daniel', name: 'Daniel Hart', company: '', emails: ['daniel.hart@example.com'], phones: ['+420775100201'],
-      stage: STAGE(2), queue: { group: 'FOLLOW-UPS', color: 'A' }, task: { kind: 'followup', dueAt: M(3 * H), rule: 'Thinking about it: 2 days after the call' },
+      stage: STAGE(2), queue: { group: 'Follow-ups', color: 'A' }, task: { kind: 'followup', dueAt: M(3 * H), rule: 'Thinking about it: 2 days after the call' },
       history: [
         { channel: 'email', at: T(3, '16:10'), fromMe: true, subject: 'Your coaching plan', text: 'Hi Daniel,\n\nthanks for the call today. As promised, here is the plan: 12 weeks, one call a week, and a short check-in on WhatsApp between calls.\n\nThe next group starts on 12 January. Let me know what you think.\n\nBest,\nAnna' },
         { channel: 'whatsapp', at: T(2, '08:23'), fromMe: false, text: 'Hi Anna, thanks for the plan! Looks good.' },
@@ -31,7 +31,7 @@ const DEMO = {
     },
     {
       id: 'tom', name: 'Tom Becker', company: 'Becker Design', emails: ['tom@beckerdesign.example'], phones: ['+420775100202'],
-      stage: STAGE(5), queue: { group: 'FOLLOW-UPS', color: 'A' }, task: { kind: 'followup', dueAt: M(2 * D), rule: 'Not answered: every 3 days' },
+      stage: STAGE(5), queue: { group: 'Follow-ups', color: 'A' }, task: { kind: 'followup', dueAt: M(2 * D), rule: 'Not answered: every 3 days' },
       history: [
         { channel: 'email', at: T(8, '10:02'), fromMe: false, subject: 'Our call on Monday', text: 'Hi Anna,\n\ngreat talking to you on Monday. What would the full program cost?\n\nTom' },
         { channel: 'email', at: T(8, '15:27'), fromMe: true, subject: 'Re: Our call on Monday', text: 'Hi Tom,\n\nthe full program is 12 weeks with one call a week, and it comes to 1,200 € (or three payments of 400 €).\n\nHappy to send you the plan.\n\nAnna' },
@@ -43,18 +43,19 @@ const DEMO = {
     },
     {
       id: 'lukas', name: 'Lukas Weber', company: '', emails: ['lukas.weber@example.com'], phones: ['+420775100203'],
-      stage: STAGE(4), queue: { group: 'TO BOOK', color: 'B' }, task: { kind: 'call', dueAt: M(5 * H) },
+      stage: STAGE(4), queue: { group: 'To be booked', color: 'B' }, task: { kind: 'call', dueAt: M(5 * H) },
       history: [
         { channel: 'whatsapp', at: T(2, '12:15'), fromMe: true, text: 'Hi Lukas, welcome aboard! When would you like your first session?' },
         { channel: 'whatsapp', at: T(1, '18:30'), fromMe: false, text: 'Thanks! Weekdays after 5 pm work best for me.' },
       ],
-      draft: { channel: 'whatsapp', templateId: 't-book', text: 'Great to hear. Does Tuesday at 17:00 work for the first session?', reasoning: 'He prefers weekdays after 5 pm.' },
-      redo: { text: 'Perfect, Lukas. How about Tuesday at 17:00 for the first session? It takes about an hour.' },
+      // A meeting offer (kind: 'meeting'), written freely: the app shows "Offer a meeting:" and the reasoning above it.
+      draft: { kind: 'meeting', channel: 'whatsapp', templateId: null, text: 'Lukas wants his first session on a weekday after 5 pm. Offer Tuesday or Thursday at 17:00 (Google Meet, about an hour) and ask which suits him.', reasoning: 'Lukas said weekdays after 5 pm work best, so he clearly wants to book; you offer the times yourself. Tuesday and Thursday evenings are free in your calendar.' },
+      redo: { text: 'Offer Lukas Tuesday at 17:00 for the first session (Google Meet, about an hour); if that does not suit, Thursday at the same time.' },
       unread: 0,
     },
     {
       id: 'adam', name: 'Adam Novak', company: '', emails: [], phones: ['+420775100204'],
-      stage: STAGE(6), queue: { group: 'NEW LEADS', color: 'B' }, task: { kind: 'call', dueAt: M(90) },
+      stage: STAGE(6), queue: { group: 'New leads', color: 'B' }, task: { kind: 'call', dueAt: M(90) },
       history: [
         { channel: 'whatsapp', at: T(1, '20:12'), fromMe: false, text: 'Hi, I saw your coaching program on Instagram. Can you tell me more?' },
       ],
@@ -64,7 +65,7 @@ const DEMO = {
     },
     {
       id: 'chris', name: 'Chris Moll', company: '', emails: ['chris.moll@example.com'], phones: ['+420775100205'],
-      stage: STAGE(3), queue: { group: 'TO BOOK', color: 'B' }, task: { kind: 'confirm', dueAt: M(30) },
+      stage: STAGE(3), queue: { group: 'To be booked', color: 'B' }, task: { kind: 'confirm', dueAt: M(30) },
       history: [
         { channel: 'whatsapp', at: T(3, '09:30'), fromMe: true, text: 'Hi Chris, see you tomorrow at 18:00 for our intro call!' },
         { channel: 'whatsapp', at: T(2, '18:05'), fromMe: true, text: "Hi Chris, I'm on the call now. Did something come up?" },
@@ -76,7 +77,7 @@ const DEMO = {
     },
     {
       id: 'petr', name: 'Petr Sova', company: '', emails: ['petr.sova@example.com'], phones: ['+420775100206'],
-      stage: STAGE(1), queue: { group: 'INSTALLMENTS', color: 'A' }, task: { kind: 'splatka', dueAt: M(D) },
+      stage: STAGE(1), queue: { group: 'Installments', color: 'A' }, task: { kind: 'splatka', dueAt: M(D) },
       history: [
         { channel: 'email', at: T(4, '14:00'), fromMe: true, subject: 'Your first installment', text: 'Hi Petr,\n\nwelcome to the January group! Here are the details for your first installment of 400 €.\n\nAnna' },
         { channel: 'whatsapp', at: T(2, '09:12'), fromMe: false, text: 'Got it, thanks! First payment is on its way.' },
@@ -88,7 +89,7 @@ const DEMO = {
   ],
 
   // Drafts already waiting when the page opens (the others are written on ✨).
-  readyDrafts: ['tom'],
+  readyDrafts: ['tom', 'lukas'],
 
   // GET /api/templates ({{ NAME }} and {{gender:m|f}} placeholders work as in the app)
   templates: [
@@ -165,7 +166,7 @@ const DEMO = {
       limits: [],
     },
     questions: [
-      { id: 'q1', at: M(5 * H), status: 'open', ask: 'When someone asks about paying in parts, do you always offer three payments, or does it depend?', case: 'Daniel Hart', options: ['Always three', 'It depends on the person', 'Ask me each time'], why: 'You offered three payments twice this week.' },
+      { id: 'q1', at: M(5 * H), status: 'open', ask: 'When someone asks about paying in parts, do you always offer three payments, or does it depend?', case: 'Daniel asked twice whether he could pay in parts. You offered three monthly payments and to hold his place in the January group.', options: ['Always three', 'It depends on the person', 'Ask me each time'], why: 'You offered three payments twice this week.' },
       { id: 'q2', at: M(2 * D), status: 'answered', ask: 'Do you follow up on a no-show the same day?', options: ['Same day', 'Next day'], answer: 'Same day', closedAt: M(2 * D - 30) },
     ],
     notes: [{ text: 'I never offer discounts by message.', at: M(6 * D), source: 'user' }],

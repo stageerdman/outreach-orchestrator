@@ -59,7 +59,8 @@
   const lastAt = (p, mine) => p.history.filter((m) => m.fromMe === mine).map((m) => m.at).sort().at(-1);
   function publicPerson(p) {
     const { history, draft, redo, unread, ...rest } = p;
-    return { ...rest, lastSentAt: lastAt(p, true), lastClientAt: lastAt(p, false), counts: {} };
+    return { ...rest, lastSentAt: lastAt(p, true), lastClientAt: lastAt(p, false),
+      counts: Object.fromEntries(['whatsapp', 'email'].map((c) => [c, p.history.filter((m) => m.channel === c).length])) };
   }
   function chatOf(p) {
     const last = [...p.history].sort((a, b) => a.at.localeCompare(b.at)).at(-1);
@@ -96,7 +97,7 @@
   function newRequest(p, { templateId, redo } = {}) {
     const s = scenarioOf(p);
     const r = {
-      id: nid('req'), personId: p.id, personName: p.name, kind: 'message', channel: p.draft.channel, status: 'generating',
+      id: nid('req'), personId: p.id, personName: p.name, kind: p.draft.kind || 'message', channel: p.draft.channel, status: 'generating',
       subject: '', text: '', aiText: '', aiSubject: '', reasoning: '',
       templateId: templateId ?? p.draft.templateId ?? null, playbookId: s?.playbookId || null, stepId: s?.step?.id || null,
       createdAt: now(), updatedAt: now(),
@@ -121,8 +122,9 @@
     if (typeof body.subject === 'string') r.subject = body.subject;
     Object.assign(r, { status: 'sent', updatedAt: now() });
     const msg = { id: nid(`${p.id}-s`), channel: r.channel, at: r.updatedAt, fromMe: true, text: r.text, ...(r.channel === 'email' && { subject: r.subject }) };
-    // Email shows up at once; WhatsApp a moment later, as when the chat syncs back.
-    later(r.channel === 'email' ? 300 : 2500, () => { p.history.push(msg); p.unread = 0; emit('messages', { ids: [p.id] }); });
+    // A meeting offer is only marked done (nothing is sent). Email shows up at once;
+    // WhatsApp a moment later, as when the chat syncs back.
+    if (r.kind !== 'meeting') later(r.channel === 'email' ? 300 : 2500, () => { p.history.push(msg); p.unread = 0; emit('messages', { ids: [p.id] }); });
     // Follow-up: the playbook moves on to its next step, due after its wait.
     const s = S.scenarios[p.id], pb = s && S.playbooks.find((x) => x.id === s.playbookId);
     if (pb) {
@@ -171,8 +173,11 @@
     const P = S.personal;
     return {
       portrait: P.portrait, builtAt: M(3 * D), building: false, step: null, error: null,
-      basis: { hard: { used: 40 }, replies: 120, quiet: 30, decisions: 55 },
-      notes: P.notes, questions: P.questions, validation: null, scores: [],
+      basis: { hard: { used: 40 }, replies: { used: 120 }, quiet: { used: 30 }, decisions: { used: 55 } },
+      notes: P.notes, questions: P.questions,
+      // The blind test and its earlier runs: the app draws them as "Does it help?".
+      validation: { with: 71, without: 58, n: 40, at: M(3 * D) },
+      scores: [{ with: 64, without: 57 }, { with: 68, without: 59 }, { with: 71, without: 58 }],
     };
   }
 
@@ -228,7 +233,9 @@
     return S.settings.learning;
   });
 
-  on('GET', '/api/personal', () => ({ mind: mind(), facts: S.personal.facts, fidelity: [] }));
+  // fidelity: drafts sent unedited per week (newest first), shown under "Does it help?".
+  const week = (n) => { const d = new Date(Date.now() - n * 7 * 864e5); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  on('GET', '/api/personal', () => ({ mind: mind(), facts: S.personal.facts, fidelity: [{ week: week(0), decided: 14, asIs: 9 }, { week: week(1), decided: 21, asIs: 11 }] }));
   on('POST', '/api/mind/questions/:id/(answer|skip)', (b, id, what) => {
     const q = S.personal.questions.find((x) => x.id === id);
     Object.assign(q, { status: what === 'skip' ? 'skipped' : 'answered', answer: [b.option, b.text].filter(Boolean).join(' — '), closedAt: now() });
