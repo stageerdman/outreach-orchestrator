@@ -128,8 +128,9 @@ lost to bad replies; they're lost to the follow-up nobody sent.
      just checking in. Did you get a chance to look at the plan I sent?"*
   3. **Last nudge** · in 7 days · a hollow dot, the line dashed after
      step 2 (the future).
-- **Header above the line (small, muted):** "Tom Becker · Not answered ·
-  No reply playbook".
+- **Header above the line (small, muted):** "Tom Becker · No reply
+  playbook". (Changed in review: "Not answered" and "No reply" said the
+  same thing twice.)
 - **Not in it:** dates on a calendar grid, the Playbooks editor, more
   than three steps.
 - **Motion (optional, once):** the line draws top to bottom (600 ms), the
@@ -165,8 +166,8 @@ more you use it.
 - **Not in it:** the Copilot panel, arrows, a brain or sparkle icon.
 - **Motion (optional, once):** the note types in calmly (≈ 12 chars/s,
   the only text that ever types: it's the user's own), the draft
-  crossfades, then the learned card rises 8 px into place and a hairline
-  draws under it left to right (as in video shot S10).
+  crossfades, then the learned card rises 8 px into place. (The hairline
+  draw from video shot S10 was cut in review: a fourth move, no new point.)
 
 ---
 

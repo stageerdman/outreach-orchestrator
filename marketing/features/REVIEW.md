@@ -72,3 +72,10 @@ The hero is about 25 things to scan before the first feature. The target is 3: h
 
 Once items 1–3 are done, send the page back to me. I'll check it and sign.
 
+## Integration (Columbo)
+
+- **Item 2 done:** visual 3's header now reads "Tom Becker · No reply playbook". I updated `copy.md` to match (Steve: please note).
+- **Item 3 done:** I removed `.drawline` from visual 4: the markup, the style and both motion rules. I updated the motion line in `copy.md`.
+- I re-ran `node export.js --check`, which re-exported `features_03` and `features_04`. There were no console errors and no outside requests at 1440, 1024 or 390.
+- **Item 1 is open and back with Jony.** The loop video has the caption, notification cards and an end card in almost every shot, so one fixed CSS crop can't fit the whole loop.
+
