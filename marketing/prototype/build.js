@@ -27,7 +27,16 @@ if (/^\s*import /m.test(html)) throw new Error('index.html has an import the bui
 
 const MODULE = '<script type="module">';
 if (html.split(MODULE).length !== 2) throw new Error('expected exactly one module script in index.html');
-const backend = `<script>\n${here('data.js')}\n${here('fake-api.js')}\n</script>\n`;
+// The app's model list and default prompts, read from lib/settings.js so Settings shows
+// exactly what the app shows (data.js reads them as APP_SETTINGS).
+const settingsSrc = read('lib/settings.js');
+const APP_SETTINGS = {};
+for (const name of ['MODELS', 'DRAFT_PROMPT', 'STYLE_PROMPT', 'COACH_PROMPT', 'BUILD_PROMPT']) {
+  const m = settingsSrc.match(new RegExp(`^export const ${name} = (\`(?:\\\\[\\s\\S]|[^\`\\\\])*\`|\\[[^\\]]*\\]);`, 'm'));
+  if (!m) throw new Error(`lib/settings.js changed: ${name} not found`);
+  APP_SETTINGS[name] = new Function(`return ${m[1]};`)();
+}
+const backend = `<script>\nconst APP_SETTINGS = ${JSON.stringify(APP_SETTINGS).replace(/</g, '\\u003c')};\n${here('data.js')}\n${here('fake-api.js')}\n</script>\n`;
 html = html.replace(MODULE, () => backend + MODULE);
 html = html.replace('<title>Outreach</title>', '<title>Outreach — prototype</title>');
 

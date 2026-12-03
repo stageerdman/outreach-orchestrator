@@ -190,22 +190,50 @@ const DEMO = {
 
   // GET /api/settings
   settings: {
-    model: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
-    styleGuide: 'Short and warm. First name, no formal greetings. WhatsApp: up to three sentences, an emoji is fine. Email: a short paragraph, signed "Anna". Always end with one next step.',
+    // The model list and default prompts are the app's own (build.js reads them from lib/settings.js).
+    model: 'sonnet', models: APP_SETTINGS.MODELS,
+    // A learned guide in the same shape the app's style learning writes (sections in its order).
+    styleGuide: [
+      '# Style guide: Anna Novak (coach)',
+      '',
+      '## Summary',
+      '- Writes in English, always first name, informal; short and to the point, few exclamation marks.',
+      '- Replies answer the question first, then add one personal line ("Happy to send you the plan.").',
+      '- Almost every message ends with one question that moves the client to the next step ("Shall I hold your place?", "Does Monday or Wednesday suit you better?").',
+      '- Warm but never pushy: offers options and an easy way out ("No worries, Chris!").',
+      '- Emails are short with a greeting line and "Anna" as sign-off; WhatsApp is looser, no sign-off, often no full stop at the end.',
+      '- Once she has talked to a client, she never introduces herself again.',
+      '',
+      '## Numbers',
+      '- WhatsApp (142 messages): median 19 words, 61 % end with a question, 4 % emoji, 38 % no full stop at the end.',
+      '- Email (42 messages): median 54 words, 100 % start with "Hi {name}," and end with "Anna".',
+      '',
+      '## Addressing',
+      '- First name only, on both channels ("Hi Daniel,", "Hi Tom!"); never "Dear" or the surname.',
+      '',
+      '## Openings and sign-offs',
+      '- WhatsApp: "Hi {name}," or "Hi {name}!" in the first message of the day, none after that.',
+      '- Email: "Hi {name}," on its own line; sign-off "Anna" alone, or "Best,\\nAnna" for a first email.',
+      '',
+      '## Never',
+      '- "I hope this message finds you well", "Just circling back", "Feel free to reach out".',
+      '- More than one question in a message; long paragraphs on WhatsApp.',
+    ].join('\n'),
     draftPrompt: '', stylePrompt: '', coachPrompt: '', buildPrompt: '',
     defaults: {
-      styleGuide: '', draftPrompt: 'Write the next message to this client as the coach would. Use the conversation, the task and the playbook step.',
-      stylePrompt: 'Learn how the coach writes from these sent messages.', coachPrompt: 'Learn from the coach\'s decisions on drafts.', buildPrompt: 'Build playbooks from the templates and reply rates.',
+      draftPrompt: APP_SETTINGS.DRAFT_PROMPT, stylePrompt: APP_SETTINGS.STYLE_PROMPT,
+      coachPrompt: APP_SETTINGS.COACH_PROMPT, buildPrompt: APP_SETTINGS.BUILD_PROMPT,
     },
     styleLearnedAt: M(10 * D), styleCount: 184, learning: { running: false, count: 0 },
   },
 
   // GET /api/connections
   connections: [
-    { id: 'crm', name: 'CRM', what: 'Your clients, stages and tasks', state: 'live', detail: '6 people in the task list', flow: 'in' },
-    { id: 'whatsapp', name: 'WhatsApp', what: 'Your WhatsApp chats', state: 'live', detail: 'Synced 2 min ago', flow: 'both' },
-    { id: 'email', name: 'Email', what: 'Your inbox and sent mail (IMAP), sending (SMTP)', state: 'live', detail: 'Synced 2 min ago', flow: 'both' },
-    { id: 'calendar', name: 'Calendar', what: 'Free times for booking calls', state: 'off', detail: 'Not connected', flow: 'in' },
+    // Same names, descriptions and status wording as lib/connections.js (counts of this data).
+    { id: 'crm', name: 'ResultsON', what: 'Contacts, stages and tasks', state: 'live', detail: '6 contacts', flow: 'in' },
+    { id: 'whatsapp', name: 'WhatsApp', what: 'Chats, sent from your phone', state: 'live', detail: '6 chats', flow: 'both' },
+    { id: 'email', name: 'Email', what: 'Inbox and sending', state: 'live', detail: '3 threads', flow: 'both' },
+    { id: 'calendar', name: 'Google Calendar', what: 'Your free time and meetings with the client, for the AI (read-only)', state: 'live', detail: '8 events this week', flow: 'in' },
   ],
   // GET /api/connections/:id/log
   connLog: {
