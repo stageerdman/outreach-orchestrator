@@ -1,4 +1,4 @@
-# HTML prototype — update v1 (OPEN)
+# HTML prototype — update v1 (CLOSED)
 
 ## Goal
 ONE self-contained file, `marketing/prototype/outreach-prototype.html`, that
@@ -52,3 +52,10 @@ the AI draft a reply, redo it with a note, send it, and see follow-ups.
 
 ## Status
 - 2026-12-03: roadmap written (Shutter). Next: phase 1.
+- 2026-12-03: phases 1–4 done (Shutter). API map in `wiki.md`; `data.js`,
+  `fake-api.js`, `build.js` produce `marketing/prototype/outreach-prototype.html`
+  (≈262 KB, one file). `check.js` clicks every flow offline (network blocked)
+  in Chromium and WebKit with no errors; every screenshot checked by eye. Fixes on
+  the way: learned playbook changes needed before/after (filled from the
+  playbooks), older messages now keep fixed clock times. How to rebuild:
+  `marketing/prototype/README.md`.

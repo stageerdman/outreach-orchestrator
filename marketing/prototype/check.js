@@ -5,11 +5,12 @@
 // Run: npm run check --prefix marketing/prototype
 const path = require('path');
 const fs = require('fs');
-const { chromium } = require('playwright');
+const pw = require('playwright');
 
 const FILE = path.join(__dirname, 'outreach-prototype.html');
 const SHOTS = path.join(__dirname, 'shots');
 const URL = 'file://' + FILE;
+const ENGINE = process.env.ENGINE || 'chromium'; // ENGINE=webkit for Safari's engine
 const only = process.argv[2]; // optional: run one flow by name
 
 const problems = [];
@@ -17,7 +18,7 @@ const READY = '#draftbox [data-dedit]';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function shot(page, name) {
-  await page.screenshot({ path: path.join(SHOTS, name + '.png') });
+  await page.screenshot({ path: path.join(SHOTS, (ENGINE === 'chromium' ? '' : ENGINE + '_') + name + '.png') });
 }
 
 const flows = {
@@ -113,7 +114,7 @@ const flows = {
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await pw[ENGINE].launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   await page.route('**/*', (route) => {
@@ -146,5 +147,5 @@ const flows = {
     console.log('\n' + problems.length + ' problem(s):\n- ' + problems.join('\n- '));
     process.exit(1);
   }
-  console.log('\nAll flows clean, no network.');
+  console.log('\nAll flows clean in ' + ENGINE + ', no network.');
 })();
