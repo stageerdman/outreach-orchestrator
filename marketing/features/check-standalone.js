@@ -18,6 +18,8 @@ const targets = { alone: path.join(lone, 'features.html'), folder: path.join(her
 
 async function launch(name) {
   if (name === 'webkit') return webkit.launch();
+  // BUNDLED=1 uses Playwright's own Chromium (steadier when the installed Chrome quits mid-run)
+  if (process.env.BUNDLED) return chromium.launch();
   try { return await chromium.launch({ channel: 'chrome' }); } catch { return chromium.launch(); }
 }
 
@@ -45,6 +47,20 @@ const bad = (m) => { failed++; console.log('  FAIL ' + m); };
       if (v.poster !== 'data:image/jpeg') bad('poster not inline');
       if (v.src !== 'blob:' || !v.w || v.err || !(t2 > v.t)) bad('film not playing');
       await page.screenshot({ path: path.join(out, `${engine}_${where}_hero.png`) });
+      // "Experience it" button: right link, new tab, on screen at first view, clear of the film
+      for (const [vw, vh] of [[1440, 900], [1024, 768], [390, 844]]) {
+        await page.setViewportSize({ width: vw, height: vh });
+        await page.waitForTimeout(300);
+        const c = await page.evaluate(() => { const a = document.querySelector('.hero .cta'); if (!a) return null; const r = a.getBoundingClientRect(); const f = document.querySelector('.film').getBoundingClientRect(); return { href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim(), top: r.top, bottom: r.bottom, left: r.left, right: r.right, gap: f.top - r.bottom, op: getComputedStyle(a).opacity }; });
+        if (!c) { bad('no .cta in hero'); break; }
+        console.log(`  cta @${vw}: ${Math.round(c.left)},${Math.round(c.top)}→${Math.round(c.right)},${Math.round(c.bottom)} gap to film ${Math.round(c.gap)}px`);
+        if (c.href !== 'https://hr.erdman.xyz/portfolio/p/outreacher/' || c.target !== '_blank' || c.rel !== 'noopener noreferrer') bad(`cta link wrong: ${JSON.stringify(c)}`);
+        if (!c.text.startsWith('Experience it')) bad('cta label wrong');
+        if (c.bottom > vh || c.top < 52 || c.left < 0 || c.right > vw || c.op !== '1') bad(`cta not visible at first view @${vw}`);
+        if (c.gap < 24) bad(`cta crowds the film @${vw}`);
+        await page.screenshot({ path: path.join(out, `${engine}_${where}_cta_${vw}.png`) });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
       for (const id of ['every-channel', 'your-voice', 'follow-ups', 'it-learns', 'closing']) {
         await page.evaluate((i) => document.getElementById(i).querySelector('.tile').scrollIntoView({ block: 'center' }), id);
         await page.waitForTimeout(3500);
@@ -54,6 +70,18 @@ const bad = (m) => { failed++; console.log('  FAIL ' + m); };
       }
       console.log('  sections checked');
       await ctx.close();
+      // Clicking "Experience it" opens a new tab, page stays put. Own context; demo site stubbed (offline).
+      const cctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await cctx.route('**/*', (r) => r.request().url().startsWith('https://hr.erdman.xyz/') ? r.fulfill({ contentType: 'text/html', body: '<title>demo</title>' }) : r.request().url().startsWith('file:') ? r.continue() : r.abort());
+      const cpage = await cctx.newPage();
+      await cpage.goto(pathToFileURL(file).href);
+      const [tab] = await Promise.all([cctx.waitForEvent('page'), cpage.click('.hero .cta')]);
+      await tab.waitForLoadState();
+      if (tab.url() !== 'https://hr.erdman.xyz/portfolio/p/outreacher/') bad(`new tab went to ${tab.url()}`);
+      if (cpage.url() !== pathToFileURL(file).href) bad('features page navigated away');
+      if (!(await tab.evaluate(() => window.opener === null))) bad('new tab can reach window.opener');
+      console.log(`  cta click opened a new tab: ${tab.url()}`);
+      await cctx.close();
     }
     await browser.close();
   }

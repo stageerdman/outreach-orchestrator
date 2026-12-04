@@ -26,8 +26,14 @@ The PNGs are 1120×880, which is 560×440 at 2×. Each visual is rebuilt in HTML
 ```
 node standalone.js           # re-encode the film (--crf 28 by default; lower = sharper and bigger) and inline it with the poster
 node check-standalone.js     # copies ONLY features.html to an empty temp folder and opens it offline in Chrome and WebKit,
-                             # plus the in-folder copy: the film plays, every section animates in, no outside or failed requests
+                             # plus the in-folder copy: the film plays, every section animates in, no outside or failed requests,
+                             # and the "Experience it" button shows at first view (1440, 1024, 390) and opens the demo in a new tab
+BUNDLED=1 node check-standalone.js   # same, with Playwright's own Chromium if the installed Chrome quits mid-run
 ```
+
+## "Experience it" button
+
+The hero has an "Experience it" button under the line, above the film. It opens the live demo, https://hr.erdman.xyz/portfolio/p/outreacher/, in a new tab (`target="_blank" rel="noopener noreferrer"`). It's a link, so the page still makes no requests until someone clicks it.
 
 ## Re-export the images
 
