@@ -35,7 +35,7 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 - **Tests:** service with a fake client, MCP protocol over streams, HTTP API
   (auth, scope header, errors, SSE), MCP → API proxy
 
-### Phase 4 — Docs, install proof, ship  ⬜
+### Phase 4 — Docs, install proof, ship  ✅
 - README: what it is, install (local path, GitHub branch), Claude Desktop /
   Claude Code config, API examples, allowlist config
 - publish script: the package folder as its own branch on origin
@@ -49,6 +49,17 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 - 2026-12-17: phases 1–2 done (23 tests): store (`src/store.js`), Baileys
   boundary (`src/whatsapp/baileys.js`, lazy import), normalizer, client with
   QR/code login, backoff reconnect, 401/440/515 handling, history → store.
+- 2026-12-17: phase 3 done (50 tests): service, MCP stdio, HTTP API + SSE,
+  remote proxy, CLI.
+- 2026-12-17: phase 4 done. README + `wa-mcp.example.json`; published to the
+  `whatsapp-mcp` branch. Install proof in an empty project:
+  `npm install github:stageerdman/outreach-orchestrator#whatsapp-mcp`, then
+  `npx wa-mcp --help` and `status` worked. Over stdio MCP: `initialize`,
+  `tools/list` (13 tools), a read in scope, a read outside the scope
+  (`ACCESS_DENIED`), and a scope wider than the config (refused). Over the
+  API: 401 without a token, status, list chats, 403 outside the scope, 403
+  `SEND_DISABLED`. `whatsapp_login` got a real QR from WhatsApp (text and
+  PNG). Not proven yet: a phone scan with a real account.
 
 ## Next (not in v1)
 - Outreach moves `lib/whatsapp.js` onto the HTTP API (SSE instead of the 1 s
