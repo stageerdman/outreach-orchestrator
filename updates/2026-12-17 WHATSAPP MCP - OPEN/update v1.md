@@ -26,7 +26,7 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 - **Tests:** store queries (phone + lid merge, search, cursors), Baileys
   message normalization and event → store wiring with a fake socket
 
-### Phase 3 — Service + faces  ⬜
+### Phase 3 — Service + faces  ✅
 - one service with every operation, scoped and rate-limited
 - tool table shared by both faces; MCP stdio server (JSON-RPC, hand-rolled,
   no SDK); HTTP API `/v1` (bearer token, localhost, scope header, SSE events);

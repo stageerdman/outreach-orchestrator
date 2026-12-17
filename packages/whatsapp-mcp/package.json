@@ -16,7 +16,7 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "publish-branch": "node scripts/publish-branch.js"
   },
   "engines": {
