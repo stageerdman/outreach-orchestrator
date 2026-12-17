@@ -1,0 +1,16 @@
+{
+  "numbers": {
+    "allow": ["+420*"],
+    "deny": ["+420777000000"]
+  },
+  "groups": {
+    "allow": ["Family", "120363012345678901@g.us"],
+    "deny": []
+  },
+  "send": {
+    "enabled": false,
+    "perMinute": 5,
+    "perHour": 60,
+    "minGapSeconds": 10
+  }
+}
