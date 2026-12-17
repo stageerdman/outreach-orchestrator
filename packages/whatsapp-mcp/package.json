@@ -1,0 +1,30 @@
+{
+  "name": "whatsapp-mcp-scoped",
+  "version": "0.1.0",
+  "description": "WhatsApp as an MCP server (stdio) and a small HTTP API, with allowlists and per-session scopes",
+  "type": "module",
+  "bin": {
+    "wa-mcp": "bin/wa-mcp.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "wa-mcp.example.json",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "publish-branch": "node scripts/publish-branch.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "baileys": "^7.2.3",
+    "qrcode": "^1.5.4"
+  }
+}

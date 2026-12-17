@@ -1,0 +1,54 @@
+# WHATSAPP MCP — update v1
+
+## Goal
+A standalone, reusable WhatsApp package — `packages/whatsapp-mcp` — that any
+project installs with one command and uses as an **MCP server (stdio)** for AI
+clients and a **small HTTP API** for apps. Scoped access is built in: a config
+allowlist/denylist decides what is reachable at all, and every session/call
+declares up front the numbers and groups it wants; anything else is refused.
+
+Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
+
+## Phased roadmap
+
+### Phase 1 — Core (pure, no WhatsApp)  ⬜
+- phone/JID helpers, config loader (env + JSON, validated), error types, logger
+- access policy (allow/deny, numbers + groups, wildcards) and session scope
+  (declared ∩ policy, refused up front when it asks for more)
+- send rate limiter (per minute / per hour / min gap)
+- **Tests:** phone, config, policy, scope, rate limiter
+
+### Phase 2 — Store + WhatsApp adapter  ⬜
+- `node:sqlite` store: chats, messages, groups, lid ↔ phone map (one data dir)
+- Baileys adapter: connect, QR + pairing code, persisted session, status,
+  logout, re-login, auto-reconnect with backoff, history sync → store,
+  on-demand older history, groups metadata, `onWhatsApp`
+- **Tests:** store queries (phone + lid merge, search, cursors), Baileys
+  message normalization and event → store wiring with a fake socket
+
+### Phase 3 — Service + faces  ⬜
+- one service with every operation, scoped and rate-limited
+- tool table shared by both faces; MCP stdio server (JSON-RPC, hand-rolled,
+  no SDK); HTTP API `/v1` (bearer token, localhost, scope header, SSE events);
+  MCP can proxy to a running API so both share one WhatsApp connection
+- CLI `wa-mcp` (`mcp`, `api`, `login`, `status`, `logout`)
+- **Tests:** service with a fake client, MCP protocol over streams, HTTP API
+  (auth, scope header, errors, SSE), MCP → API proxy
+
+### Phase 4 — Docs, install proof, ship  ⬜
+- README: what it is, install (local path, GitHub branch), Claude Desktop /
+  Claude Code config, API examples, allowlist config
+- publish script: the package folder as its own branch on origin
+  (`whatsapp-mcp`), installable with `npm install github:…#whatsapp-mcp`
+- **Test:** fresh empty temp project, install from the README alone, run the
+  MCP server, `initialize` + `tools/list` + `whatsapp_status` +
+  `whatsapp_login` (a real QR from WhatsApp)
+
+## Status
+- 2026-12-17: roadmap written, phase 1 starting.
+
+## Next (not in v1)
+- Outreach moves `lib/whatsapp.js` onto the HTTP API (SSE instead of the 1 s
+  DB poll, `request_older_history` instead of the bridge patch), then drops
+  `vendor/` + `patches/`.
+- send_file / download_media when a consumer needs them.
