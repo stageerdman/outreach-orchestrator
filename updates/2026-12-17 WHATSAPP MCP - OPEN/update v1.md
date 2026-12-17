@@ -18,7 +18,7 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 - send rate limiter (per minute / per hour / min gap)
 - **Tests:** phone, config, policy, scope, rate limiter
 
-### Phase 2 — Store + WhatsApp adapter  ⬜
+### Phase 2 — Store + WhatsApp adapter  ✅
 - `node:sqlite` store: chats, messages, groups, lid ↔ phone map (one data dir)
 - Baileys adapter: connect, QR + pairing code, persisted session, status,
   logout, re-login, auto-reconnect with backoff, history sync → store,
@@ -46,6 +46,9 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 
 ## Status
 - 2026-12-17: roadmap written, phase 1 starting.
+- 2026-12-17: phases 1–2 done (23 tests): store (`src/store.js`), Baileys
+  boundary (`src/whatsapp/baileys.js`, lazy import), normalizer, client with
+  QR/code login, backoff reconnect, 401/440/515 handling, history → store.
 
 ## Next (not in v1)
 - Outreach moves `lib/whatsapp.js` onto the HTTP API (SSE instead of the 1 s
