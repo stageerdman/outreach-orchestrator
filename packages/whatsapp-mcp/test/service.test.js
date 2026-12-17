@@ -22,7 +22,10 @@ test('a scope that asks for more than the config allows is refused whole', () =>
 test('getMessages merges a person\'s phone and lid chats, oldest first', () => {
   const { service } = makeService();
   const result = service.getMessages(service.scopeFor(SCOPE), { chat: `+${JANA}` });
-  assert.deepEqual(result.chat, { type: 'person', chat: `+${JANA}`, name: null });
+  const { disappearing, ...chat } = result.chat;
+  assert.deepEqual(chat, { type: 'person', chat: `+${JANA}`, name: null });
+  assert.equal(disappearing.state, 'unknown');
+  assert.equal(result.warning, undefined);
   assert.deepEqual(result.messages.map((m) => m.text), ['hello from lid', 'hello back']);
   assert.equal(result.messages[0].sender, `+${JANA}`);
   assert.equal(result.messages[0].senderName, 'Jana');

@@ -16,7 +16,7 @@ const MEDIA = {
   pollCreationMessage: 'poll',
 };
 
-function unwrap(content) {
+export function unwrap(content) {
   let inner = content;
   for (let depth = 0; inner && depth < 5; depth++) {
     const key = WRAPPERS.find((k) => inner[k]?.message);

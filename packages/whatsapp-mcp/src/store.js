@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS groups (jid TEXT PRIMARY KEY, name TEXT, participants
 CREATE TABLE IF NOT EXISTS lids (lid TEXT PRIMARY KEY, pn TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS lids_pn ON lids (pn);
 CREATE TABLE IF NOT EXISTS contacts (jid TEXT PRIMARY KEY, name TEXT);
+CREATE TABLE IF NOT EXISTS ephemeral (
+  chat TEXT PRIMARY KEY, seconds INTEGER NOT NULL, changed_by TEXT, changed_at INTEGER,
+  seen_at INTEGER NOT NULL, source TEXT NOT NULL);
 `;
 
 const MAX_LIMIT = 500;
@@ -25,6 +28,10 @@ const placeholders = (list) => list.map(() => '?').join(',');
 
 function messageRow(r) {
   return { id: r.id, chat: r.chat, from: r.from_jid, fromMe: !!r.from_me, at: r.at, text: r.text, type: r.type };
+}
+
+function ephemeralRow(r) {
+  return { chat: r.chat, seconds: r.seconds, by: r.changed_by, changedAt: r.changed_at, at: r.seen_at, source: r.source };
 }
 
 export class Store {
@@ -115,6 +122,39 @@ export class Store {
     this.db
       .prepare('INSERT INTO lids (lid, pn) VALUES (?, ?) ON CONFLICT (lid) DO UPDATE SET pn = excluded.pn')
       .run(normalizeJid(lidJid), phoneDigits);
+  }
+
+  // fact from whatsapp/ephemeral.js. Older facts never replace newer ones;
+  // for the same timer the newest known change (who/when) is kept.
+  // -> the stored row when the timer is new or changed, else null.
+  recordEphemeral(fact) {
+    const old = this.#ephemeralOf(fact.chat);
+    if (old && fact.at < old.at) return null;
+    const sameTimer = old?.seconds === fact.seconds;
+    const newerChange = !sameTimer || (fact.changedAt ?? -1) > (old.changedAt ?? -1);
+    const { by, changedAt } = newerChange ? fact : old;
+    this.db
+      .prepare(
+        `INSERT INTO ephemeral (chat, seconds, changed_by, changed_at, seen_at, source) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (chat) DO UPDATE SET seconds = excluded.seconds, changed_by = excluded.changed_by,
+           changed_at = excluded.changed_at, seen_at = excluded.seen_at, source = excluded.source`,
+      )
+      .run(fact.chat, fact.seconds, by ?? null, changedAt ?? null, fact.at, fact.source);
+    return sameTimer ? null : this.#ephemeralOf(fact.chat);
+  }
+
+  #ephemeralOf(chat) {
+    const r = this.db.prepare('SELECT * FROM ephemeral WHERE chat = ?').get(chat);
+    return r ? ephemeralRow(r) : null;
+  }
+
+  // Newest known setting across the jids of one chat, or null (unknown).
+  ephemeral(jids) {
+    if (!jids.length) return null;
+    const r = this.db
+      .prepare(`SELECT * FROM ephemeral WHERE chat IN (${placeholders(jids)}) ORDER BY seen_at DESC LIMIT 1`)
+      .get(...jids);
+    return r ? ephemeralRow(r) : null;
   }
 
   // Every jid a 1:1 chat with this number may be stored under.

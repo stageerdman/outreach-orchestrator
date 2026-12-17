@@ -3,9 +3,10 @@
 // each scoped operation takes the caller's Scope and refuses without one.
 import { Scope, requireScope } from '../access/scope.js';
 import { accessDenied, badInput, notFound, notLoggedIn, sendDisabled } from '../errors.js';
-import { digits, toE164 } from '../phone.js';
+import { digits, isGroupJid, toE164 } from '../phone.js';
 import { qrDataUrl } from '../qr.js';
 import { canSee, chatTarget } from './resolve.js';
+import { disappearingWarning, presentDisappearing } from './disappearing.js';
 
 const MAX_OLDER = 50;
 
@@ -67,7 +68,7 @@ export class WaService {
     for (const c of this.store.listChats()) {
       if (!canSee(this.store, scope, c.jid, c.name)) continue;
       if (c.isGroup) {
-        chats.push({ type: 'group', chat: c.jid, name: c.name, lastAt: c.lastAt });
+        chats.push({ type: 'group', chat: c.jid, name: c.name, lastAt: c.lastAt, disappearing: this.#disappearing([c.jid]) });
         continue;
       }
       // One person's chat can be stored under a phone jid and lid jids.
@@ -76,7 +77,8 @@ export class WaService {
         seen.name ??= c.name;
         continue;
       }
-      const person = { type: 'person', chat: toE164(c.phone), name: c.name, lastAt: c.lastAt };
+      const disappearing = this.#disappearing(this.store.chatJidsForPhone(c.phone));
+      const person = { type: 'person', chat: toE164(c.phone), name: c.name, lastAt: c.lastAt, disappearing };
       people.set(c.phone, person);
       chats.push(person);
     }
@@ -87,7 +89,9 @@ export class WaService {
     requireScope(scope);
     const target = chatTarget(this.store, scope, chat);
     const window = { limit, before: toTime(before, 'before'), after: toTime(after, 'after') };
-    return { chat: this.#describe(target), messages: this.store.messages(target.jids, window).map((m) => this.#present(m)) };
+    const info = this.#describe(target);
+    const messages = this.store.messages(target.jids, window).map((m) => this.#present(m));
+    return { chat: info, ...warningOf(info.disappearing), messages };
   }
 
   searchMessages(scope, { query, chat, limit } = {}) {
@@ -135,7 +139,10 @@ export class WaService {
     if (replyTo && !quoted) throw notFound(`Message ${replyTo} is not in this chat`);
     if (this.client.state !== 'open') throw notLoggedIn(this.client.state); // before taking a rate-limit slot
     this.limiter.take();
-    return this.#present(await this.client.sendText(target.jid, String(text), quoted));
+    // Sent with the chat's timer, so our message vanishes like the others.
+    const disappearing = this.#disappearing(target.jids);
+    const sent = await this.client.sendText(target.jid, String(text), quoted, { expiresIn: disappearing.seconds });
+    return { ...this.#present(sent), disappearing, ...warningOf(disappearing) };
   }
 
   // A wa.me link that opens WhatsApp with the text filled in; a person
@@ -150,12 +157,13 @@ export class WaService {
 
   // --- live events ---
 
-  // send(event, data) gets 'message' (in scope only), 'state' and
-  // 'logged_out'. Returns the unsubscribe function.
+  // send(event, data) gets 'message' and 'disappearing' (in scope only),
+  // 'state' and 'logged_out'. Returns the unsubscribe function.
   subscribe(scope, send) {
     requireScope(scope);
     const handlers = {
       message: (m) => canSee(this.store, scope, m.chat) && send('message', this.#present(m)),
+      ephemeral: (row) => canSee(this.store, scope, row.chat) && send('disappearing', this.#describe(this.#targetOf(row.chat))),
       state: (state) => send('state', { state }),
       logged_out: () => send('logged_out', {}),
     };
@@ -173,9 +181,22 @@ export class WaService {
   }
 
   #describe(target) {
+    const disappearing = this.#disappearing(target.jids);
     return target.type === 'group'
-      ? { type: 'group', chat: target.jid, name: target.name }
-      : { type: 'person', chat: toE164(target.phone), name: this.store.contactName(target.jid) };
+      ? { type: 'group', chat: target.jid, name: target.name, disappearing }
+      : { type: 'person', chat: toE164(target.phone), name: this.store.contactName(target.jid), disappearing };
+  }
+
+  // A stored chat jid -> the same target shape chatTarget() gives. Only for
+  // chats canSee() already allowed (a 1:1 chat then has a known phone).
+  #targetOf(jid) {
+    if (isGroupJid(jid)) return { type: 'group', jid, name: this.store.getGroup(jid)?.name ?? null, jids: [jid] };
+    const phone = this.store.phoneForJid(jid);
+    return { type: 'person', phone, jid: `${phone}@s.whatsapp.net`, jids: this.store.chatJidsForPhone(phone) };
+  }
+
+  #disappearing(jids) {
+    return presentDisappearing(this.store.ephemeral(jids), (jid) => this.store.phoneForJid(jid));
   }
 
   #present(m) {
@@ -195,6 +216,11 @@ export class WaService {
 
   #presentGroup(g) {
     const participants = g.participants.map((p) => ({ phone: p.phone ? toE164(p.phone) : null, admin: p.admin ?? null }));
-    return { chat: g.jid, name: g.name, participants, updatedAt: g.updatedAt ?? null };
+    return { chat: g.jid, name: g.name, participants, updatedAt: g.updatedAt ?? null, disappearing: this.#disappearing([g.jid]) };
   }
+}
+
+function warningOf(disappearing) {
+  const warning = disappearingWarning(disappearing);
+  return warning ? { warning } : {};
 }

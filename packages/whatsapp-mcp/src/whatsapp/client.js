@@ -1,6 +1,7 @@
 // One WhatsApp connection: login, session, reconnects, and the few socket
 // operations the service needs. Everything WhatsApp syncs goes into the store.
-// Events: 'state' (state), 'qr' (qr), 'message' (normalized), 'logged_out'.
+// Events: 'state' (state), 'qr' (qr), 'message' (normalized), 'logged_out',
+// 'ephemeral' (stored disappearing-messages row, when a chat's timer changes).
 import { EventEmitter } from 'node:events';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import { badInput, notFound, notLoggedIn, upstream, wrap } from '../errors.js';
 import { digits, isGroupJid, jidUser, normalizeJid } from '../phone.js';
 import { hasSession, makeBaileysSocket } from './baileys.js';
 import { normalizeMessage, normalizeGroup, lidPair, lidPairsOf, toMillis } from './normalize.js';
+import { chatSettingOf, expirationOf, groupSettingOf, settingNoticeOf } from './ephemeral.js';
 
 const log = logger('client');
 
@@ -114,9 +116,14 @@ export class WhatsAppClient extends EventEmitter {
   }
 
   // replyTo: a normalized message from the store, quoted in the reply.
-  async sendText(jid, text, replyTo) {
+  // expiresIn: the chat's disappearing timer in seconds, so the message
+  // vanishes like the rest of the chat.
+  async sendText(jid, text, replyTo, { expiresIn } = {}) {
     const sock = this.#requireOpen();
-    const options = replyTo ? { quoted: quotedOf(replyTo) } : undefined;
+    const options = {
+      ...(replyTo ? { quoted: quotedOf(replyTo) } : {}),
+      ...(expiresIn ? { ephemeralExpiration: expiresIn } : {}),
+    };
     const sent = await sock.sendMessage(jid, { text }, options).catch((err) => { throw wrap(err, `Sending to ${jid}`); });
     const [message] = this.#ingest([sent]);
     return message ?? { id: sent?.key?.id, chat: jid, fromMe: true, at: this.now(), text, type: 'text' };
@@ -138,8 +145,7 @@ export class WhatsAppClient extends EventEmitter {
   async groupMetadata(jid) {
     const sock = this.#requireOpen();
     const meta = await sock.groupMetadata(jid).catch((err) => { throw wrap(err, `Reading group ${jid}`); });
-    const group = normalizeGroup(meta);
-    this.store.upsertGroups([group]);
+    this.#storeGroups([meta]);
     return this.store.getGroup(jid);
   }
 
@@ -169,10 +175,11 @@ export class WhatsAppClient extends EventEmitter {
       const stored = this.#ingest(messages || []);
       if (type === 'notify') for (const m of stored) this.emit('message', m);
     });
-    on('chats.upsert', (chats) => this.store.upsertChats(chats.map(chatOf)));
+    on('chats.upsert', (chats) => this.#storeChats(chats));
+    on('chats.update', (chats) => this.#recordEphemeral(chats.map(chatSettingOf)));
     on('contacts.upsert', (contacts) => this.store.upsertContacts(contacts.map(contactOf)));
     on('contacts.update', (contacts) => this.store.upsertContacts(contacts.map(contactOf)));
-    on('groups.upsert', (groups) => this.store.upsertGroups(groups.map(normalizeGroup)));
+    on('groups.upsert', (groups) => this.#storeGroups(groups));
     on('groups.update', (updates) => updates.forEach((g) => this.#refreshGroup(g.id)));
     on('group-participants.update', ({ id }) => this.#refreshGroup(id));
     on('lid-mapping.update', ({ lid, pn }) => this.#addLid(lidPair(lid, pn)));
@@ -284,7 +291,7 @@ export class WhatsAppClient extends EventEmitter {
 
   #onHistory({ chats = [], contacts = [], messages = [], lidPnMappings = [], progress, isLatest }) {
     lidPnMappings.forEach(({ lid, pn }) => this.#addLid(lidPair(lid, pn)));
-    this.store.upsertChats(chats.map(chatOf));
+    this.#storeChats(chats);
     this.store.upsertContacts(contacts.map(contactOf));
     this.#ingest(messages);
     this.#sync = { progress: progress ?? null, isLatest: !!isLatest };
@@ -294,7 +301,27 @@ export class WhatsAppClient extends EventEmitter {
     raws.flatMap(lidPairsOf).forEach((pair) => this.#addLid(pair));
     const messages = raws.map(normalizeMessage).filter(Boolean);
     if (messages.length) this.store.upsertMessages(messages);
+    this.#recordEphemeral(raws.map((raw) => settingNoticeOf(raw) ?? expirationOf(raw)));
     return messages;
+  }
+
+  #storeChats(chats) {
+    this.store.upsertChats(chats.map(chatOf));
+    this.#recordEphemeral(chats.map(chatSettingOf));
+  }
+
+  #storeGroups(metas) {
+    this.store.upsertGroups(metas.map(normalizeGroup));
+    this.#recordEphemeral(metas.map((meta) => groupSettingOf(meta, this.now())));
+  }
+
+  // Oldest first, so a batch ends on its newest fact.
+  #recordEphemeral(facts) {
+    const known = facts.filter(Boolean).sort((a, b) => a.at - b.at);
+    for (const fact of known) {
+      const changed = this.store.recordEphemeral(fact);
+      if (changed) this.emit('ephemeral', changed);
+    }
   }
 
   #addLid(pair) {
@@ -309,7 +336,7 @@ export class WhatsAppClient extends EventEmitter {
   #refreshAllGroups(sock) {
     sock
       .groupFetchAllParticipating()
-      .then((all) => this.store.upsertGroups(Object.values(all || {}).map(normalizeGroup)))
+      .then((all) => this.#storeGroups(Object.values(all || {})))
       .catch((err) => log.warn('Fetching groups failed', { err }));
   }
 }
