@@ -153,6 +153,12 @@ export class Store {
       .map(messageRow);
   }
 
+  messageById(jids, id) {
+    if (!jids.length || !id) return null;
+    const row = this.db.prepare(`SELECT * FROM messages WHERE chat IN (${placeholders(jids)}) AND id = ?`).get(...jids, id);
+    return row ? messageRow(row) : null;
+  }
+
   oldestMessage(jids) {
     if (!jids.length) return null;
     const row = this.db
