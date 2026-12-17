@@ -4,6 +4,8 @@ const CHAT = { type: 'string', description: 'A phone number (+420777123456) or a
 const LIMIT = { type: 'integer', description: 'How many to return (max 500)' };
 const WHEN = { type: ['string', 'integer'], description: 'ISO date or milliseconds since 1970' };
 
+const DISAPPEARING = 'Each chat carries `disappearing`: state on/off/unknown (unknown = not seen since connecting; it may be on), timer (24h/7d/90d), changedBy, changedAt.';
+
 const schema = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 
 export const TOOLS = [
@@ -39,13 +41,13 @@ export const TOOLS = [
   },
   {
     name: 'whatsapp_list_chats',
-    description: 'Chats in this session\'s scope, newest first.',
+    description: `Chats in this session's scope, newest first. ${DISAPPEARING}`,
     inputSchema: schema({ limit: LIMIT }),
     run: (s, scope, a) => s.listChats(scope, a),
   },
   {
     name: 'whatsapp_get_messages',
-    description: 'Messages of one chat, oldest first: the newest `limit` (default 50) within the optional before/after window.',
+    description: 'Messages of one chat, oldest first: the newest `limit` (default 50) within the optional before/after window. Returns the chat with its `disappearing` setting, and a `warning` when messages in it vanish.',
     inputSchema: schema({ chat: CHAT, limit: LIMIT, before: WHEN, after: WHEN }, ['chat']),
     run: (s, scope, a) => s.getMessages(scope, a),
   },
@@ -57,19 +59,19 @@ export const TOOLS = [
   },
   {
     name: 'whatsapp_list_groups',
-    description: 'Groups in this session\'s scope with their participants.',
+    description: `Groups in this session's scope with their participants. ${DISAPPEARING}`,
     inputSchema: schema(),
     run: (s, scope) => s.listGroups(scope),
   },
   {
     name: 'whatsapp_get_group',
-    description: 'One group with its current participants.',
+    description: 'One group with its current participants and its `disappearing` setting.',
     inputSchema: schema({ group: { type: 'string', description: 'Group name or id' } }, ['group']),
     run: (s, scope, a) => s.getGroup(scope, a),
   },
   {
     name: 'whatsapp_send_message',
-    description: 'Send a text message (only if sending is enabled in the config; rate-limited).',
+    description: 'Send a text message (only if sending is enabled in the config; rate-limited). In a chat with disappearing messages on, it is sent with the chat\'s timer and the result has a `warning`.',
     inputSchema: schema({ to: CHAT, text: { type: 'string' }, reply_to: { type: 'string', description: 'Id of a message in this chat to quote' } }, ['to', 'text']),
     run: (s, scope, a) => s.sendMessage(scope, { to: a.to, text: a.text, replyTo: a.reply_to }),
   },

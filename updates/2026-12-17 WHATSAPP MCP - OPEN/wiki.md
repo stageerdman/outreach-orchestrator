@@ -24,6 +24,24 @@ swap the library later, change those two files and nothing else.
 - Only one process may hold the WhatsApp connection. To run several MCP
   sessions together, run `wa-mcp api` once and set `WA_API_URL` for them.
 
+## Disappearing messages
+- `whatsapp/ephemeral.js` (pure) turns WhatsApp data into facts
+  `{chat, seconds, by, changedAt, at, source}`. Sources: setting notices
+  (`protocolMessage` type 3/4, stub 72), chat metadata (only when it has
+  `ephemeralSettingTimestamp`), group metadata (`ephemeralDuration`, fetched
+  on connect), and `contextInfo.expiration` on messages.
+- The store (`ephemeral` table) keeps one row per chat jid. The newest fact
+  (`at`) wins; an older one is ignored. For the same timer, the newest known
+  "who/when" is kept. `recordEphemeral` returns the row only when the timer is
+  new or changed; the client then emits `ephemeral`, the service sends SSE
+  `disappearing` if the chat is in scope.
+- A person's phone and lid chats are merged: the newest row across them wins.
+- **The gap:** a timer set before linking, in a quiet chat, is `unknown` until
+  a notice, metadata or a message with a timer arrives. A message without a
+  timer never proves `off` (clients may omit it).
+- Sends pass the known timer to Baileys (`ephemeralExpiration`); with
+  `unknown` they send a normal message.
+
 ## Publishing
 `npm run publish-branch` (in the package folder) commits the package folder,
 as committed at HEAD, to the root of the `whatsapp-mcp` branch on origin. It

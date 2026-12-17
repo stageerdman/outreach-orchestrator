@@ -2,7 +2,7 @@
 //   GET  /v1/status            connection state (no scope needed)
 //   GET  /v1/tools             tool list with input schemas
 //   POST /v1/tools/:name       JSON body = tool arguments
-//   GET  /v1/events            SSE: message (in scope), state, logged_out
+//   GET  /v1/events            SSE: message (in scope), disappearing (in scope), state, logged_out
 // Every request needs "Authorization: Bearer <WA_TOKEN>"; scoped calls also
 // send "X-WA-Scope: +420777123456,group:Family".
 import { createServer } from 'node:http';

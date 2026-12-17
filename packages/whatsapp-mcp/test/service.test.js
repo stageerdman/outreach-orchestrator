@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeService, JANA, PETR, DENIED, FAMILY } from './fixture.js';
+import { makeService, JANA, PETR, DENIED, FAMILY, WORK } from './fixture.js';
 
 const SCOPE = `+${JANA},group:Family`;
 
@@ -134,6 +134,48 @@ test('login returns a QR image; status and scope describe the session', async ()
   assert.equal(service.status().send.enabled, true);
   assert.deepEqual(service.scope(service.scopeFor(SCOPE)).scope, { numbers: [`+${JANA}`], groups: ['group:Family'] });
   assert.equal(service.scope(null).scope, null);
+});
+
+const WEEK = 604800;
+const fact = (chat, seconds, over = {}) => ({ chat, seconds, by: null, changedAt: null, at: 10, source: 'notice', ...over });
+
+test('a known timer shows on chats, groups and reads, with a warning when on', async () => {
+  const { service, store } = makeService();
+  const scope = service.scopeFor(SCOPE);
+  store.recordEphemeral(fact('99@lid', WEEK, { by: '99@lid', changedAt: 10_000 }));
+  store.recordEphemeral(fact(FAMILY, 0, { by: 'me' }));
+  const byChat = Object.fromEntries(service.listChats(scope).map((c) => [c.chat, c.disappearing]));
+  assert.deepEqual(byChat[`+${JANA}`], { state: 'on', seconds: WEEK, timer: '7d', changedBy: `+${JANA}`, changedAt: new Date(10_000).toISOString(), source: 'notice' });
+  assert.equal(byChat[FAMILY].state, 'off');
+  const read = service.getMessages(scope, { chat: `+${JANA}` });
+  assert.equal(read.chat.disappearing.timer, '7d');
+  assert.match(read.warning, /vanish 7d/);
+  assert.equal(service.getMessages(scope, { chat: 'group:Family' }).warning, undefined);
+  assert.equal((await service.getGroup(scope, { group: 'Family' })).disappearing.state, 'off');
+  assert.equal(service.listGroups(scope)[0].disappearing.changedBy, 'me');
+});
+
+test('sendMessage sends with the chat timer and warns; unknown sends a normal message', async () => {
+  const { service, client, store } = makeService();
+  const scope = service.scopeFor(SCOPE);
+  const plain = await service.sendMessage(scope, { to: 'group:Family', text: 'hi' });
+  assert.equal(plain.disappearing.state, 'unknown');
+  assert.equal(plain.warning, undefined);
+  assert.equal(client.sent[0].options.expiresIn, null);
+  store.recordEphemeral(fact(`${JANA}@s.whatsapp.net`, 86400));
+  const sent = await service.sendMessage(scope, { to: `+${JANA}`, text: 'hi' });
+  assert.equal(client.sent[1].options.expiresIn, 86400);
+  assert.match(sent.warning, /24h/);
+});
+
+test('subscribe sends disappearing changes only for chats in scope', () => {
+  const { service, client, store } = makeService();
+  const events = [];
+  service.subscribe(service.scopeFor(SCOPE), (event, data) => events.push([event, data.chat, data.disappearing?.state]));
+  for (const row of [fact('99@lid', WEEK), fact(`${PETR}@s.whatsapp.net`, WEEK), fact(WORK, WEEK), fact(FAMILY, 0)]) {
+    client.emit('ephemeral', store.recordEphemeral(row));
+  }
+  assert.deepEqual(events, [['disappearing', `+${JANA}`, 'on'], ['disappearing', FAMILY, 'off']]);
 });
 
 test('subscribe forwards only in-scope messages, plus state and logout, until unsubscribed', () => {

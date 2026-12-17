@@ -141,13 +141,38 @@ then forwards its calls to the API and keeps its own scope.
 | `whatsapp_logout` | Unlink and delete the session |
 | `whatsapp_scope` | This session's scope, the config lists, send settings |
 | `whatsapp_check_numbers` | Which `phones` have WhatsApp |
-| `whatsapp_list_chats` | Chats in scope, newest first |
+| `whatsapp_list_chats` | Chats in scope, newest first, each with its `disappearing` setting |
 | `whatsapp_get_messages` | Messages of one `chat` (a number like `+420777123456`, or `group:Name`), with `limit`, `before`, `after` |
 | `whatsapp_search_messages` | Text search in one chat or in every chat in scope |
 | `whatsapp_list_groups` / `whatsapp_get_group` | Groups in scope with their participants |
 | `whatsapp_send_message` | Send `text` to `to`, optionally quoting `reply_to` (sending must be on) |
 | `whatsapp_request_older_history` | Ask the phone for up to 50 older messages of a chat |
 | `whatsapp_compose_link` | A `wa.me` link with the text filled in |
+
+### Disappearing messages
+
+Chats from `whatsapp_list_chats`, `whatsapp_list_groups`, `whatsapp_get_group`
+and the `chat` of `whatsapp_get_messages` carry a `disappearing` field:
+
+```json
+{ "state": "on", "seconds": 604800, "timer": "7d", "changedBy": "+420777123456",
+  "changedAt": "2026-12-17T09:00:00.000Z", "source": "notice" }
+```
+
+- `state` is `on`, `off` or `unknown`. `changedBy` is `"me"`, a phone number or
+  `null`; `changedAt` may be `null` when WhatsApp did not say.
+- In a chat where it is `on`, `whatsapp_get_messages` and
+  `whatsapp_send_message` also return a `warning` sentence. A message you send
+  there uses the chat's timer, so it vanishes like the rest.
+- When the setting changes (or is first seen) in a chat in scope, the SSE
+  stream sends `event: disappearing` with the chat and its new setting.
+- **`unknown` means not seen yet.** The setting is learned from "turned
+  on/off disappearing messages" notices, from chat and group metadata, and from
+  the timer carried on messages. A timer set before this device was linked,
+  in a quiet chat, stays `unknown` until one of those arrives. It is never
+  reported as `off` without proof: a message without a timer does not prove
+  the timer is off. Group metadata is fetched on connect, so groups are
+  usually known right away.
 
 ## Use it from an app (HTTP API)
 
@@ -171,7 +196,7 @@ curl -H "$H" -H "X-WA-Scope: group:Family" -H "Content-Type: application/json" \
   -d '{"to": "group:Family", "text": "Dinner at 7?"}' \
   http://127.0.0.1:3570/v1/tools/whatsapp_send_message
 
-# Live events (Server-Sent Events): state first, then message / state / logged_out
+# Live events (Server-Sent Events): state first, then message / disappearing / state / logged_out
 curl -N -H "$H" -H "X-WA-Scope: +420777123456,group:Family" http://127.0.0.1:3570/v1/events
 ```
 

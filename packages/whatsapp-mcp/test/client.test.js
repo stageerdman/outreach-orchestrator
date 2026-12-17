@@ -123,6 +123,33 @@ test('synced history, live messages and groups land in the store', async () => {
   assert.equal(store.findGroup({ name: 'family' }).jid, '1@g.us');
 });
 
+test('disappearing-messages facts from notices, chats and groups land in the store and emit ephemeral', async () => {
+  const { client, store, sockets } = setup({ session: true });
+  await client.start();
+  const events = [];
+  client.on('ephemeral', (row) => events.push([row.chat, row.seconds, row.source]));
+  const s = sockets[0];
+  const jid = `${PN}@s.whatsapp.net`;
+  s.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: jid, fromMe: true, id: 'e1' }, message: { protocolMessage: { type: 3, ephemeralExpiration: 604800 } }, messageTimestamp: 10 }] });
+  assert.equal(store.ephemeral([jid]).by, 'me');
+  s.ev.emit('chats.update', [{ id: jid, ephemeralExpiration: 0, ephemeralSettingTimestamp: 20 }]);
+  assert.equal(store.ephemeral([jid]).seconds, 0);
+  s.groupFetchAllParticipating = async () => ({ '1@g.us': { id: '1@g.us', subject: 'Family', participants: [], ephemeralDuration: 86400 } });
+  s.update({ connection: 'open' });
+  await new Promise(setImmediate);
+  assert.deepEqual(events, [[jid, 604800, 'notice'], [jid, 0, 'chat'], ['1@g.us', 86400, 'group']]);
+});
+
+test('sendText with expiresIn asks Baileys for a disappearing message', async () => {
+  const { client, sockets } = setup({ session: true });
+  await client.start();
+  sockets[0].update({ connection: 'open' });
+  await client.sendText(`${PN}@s.whatsapp.net`, 'hi', undefined, { expiresIn: 86400 });
+  await client.sendText(`${PN}@s.whatsapp.net`, 'hi');
+  assert.equal(sockets[0].sent[0].options.ephemeralExpiration, 86400);
+  assert.equal(sockets[0].sent[1].options?.ephemeralExpiration, undefined);
+});
+
 test('operations need an open connection, then send, check numbers and page history', async () => {
   const { client, store, sockets } = setup({ session: true });
   await client.start();

@@ -22,8 +22,8 @@ class FakeClient extends EventEmitter {
   async onWhatsApp(list) { return list.map((phone) => ({ phone, exists: phone === JANA })); }
   async groupMetadata(jid) { return { jid, name: 'Family', participants: [{ phone: JANA, admin: 'admin' }] }; }
   async fetchOlder(chat, count) { this.older = { chat, count }; return { requested: count }; }
-  async sendText(chat, text, quoted) {
-    this.sent.push({ chat, text, quoted });
+  async sendText(chat, text, quoted, options) {
+    this.sent.push({ chat, text, quoted, options });
     return { id: `S${this.sent.length}`, chat, from: null, fromMe: true, at: 9000, text, type: 'text' };
   }
 }

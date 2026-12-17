@@ -49,3 +49,6 @@ respects the allowlist and session scope.
 
 ## Status
 - 2026-12-17: roadmap written; phase 1 starting.
+- 2026-12-17: phases 1–4 done. Detection core, client wiring, service/tools/
+  API/SSE, tests (`test/ephemeral.test.js`, client, service, HTTP SSE; 60
+  pass), README "Disappearing messages" section and wiki. Pushed.

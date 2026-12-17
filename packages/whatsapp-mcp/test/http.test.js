@@ -72,9 +72,15 @@ test('SSE sends the state first, then in-scope messages only', async () => {
   fake.client.emit('message', { id: 'out', chat: `${PETR}@s.whatsapp.net`, fromMe: false, at: 1, text: 'no', type: 'text' });
   fake.client.emit('message', { id: 'in', chat: '99@lid', from: '99@lid', fromMe: false, at: 1, text: 'yes', type: 'text' });
   await readUntil('"id":"in"');
+  const timer = (chat) => fake.store.recordEphemeral({ chat, seconds: 86400, by: null, changedAt: null, at: 1, source: 'notice' });
+  fake.client.emit('ephemeral', timer(`${PETR}@s.whatsapp.net`));
+  fake.client.emit('ephemeral', timer('99@lid'));
+  await readUntil('event: disappearing');
+  await readUntil('"timer":"24h"');
   controller.abort();
   assert.ok(text.startsWith('event: state\ndata: {"state":"open"}'));
   assert.ok(!text.includes('"id":"out"'));
+  assert.ok(!text.includes(PETR));
 });
 
 test('SSE with a scope beyond the config is refused before streaming', async () => {
