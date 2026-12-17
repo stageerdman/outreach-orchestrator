@@ -11,7 +11,7 @@ Research: `research-whatsapp-mcp.md` (Elon). Decisions: `wiki.md`.
 
 ## Phased roadmap
 
-### Phase 1 — Core (pure, no WhatsApp)  ⬜
+### Phase 1 — Core (pure, no WhatsApp)  ✅
 - phone/JID helpers, config loader (env + JSON, validated), error types, logger
 - access policy (allow/deny, numbers + groups, wildcards) and session scope
   (declared ∩ policy, refused up front when it asks for more)
