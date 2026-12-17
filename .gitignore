@@ -1,0 +1,4 @@
+node_modules/
+.wa-data/
+wa-mcp.json
+.install-proof/
